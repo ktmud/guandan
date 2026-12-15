@@ -326,6 +326,7 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 <div id="stage">
 
 <section id="scr-login" class="scr sky on">
+  <button class="ib" id="bFS0" aria-label="全屏" style="position:absolute;right:14px;top:12px;z-index:5"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <div class="cl" style="left:6%;top:12%"></div><div class="cl" style="left:58%;top:6%;transform:scale(.7)"></div><div class="cl" style="right:4%;top:30%;transform:scale(.9)"></div>
   <div class="hills"><i></i><i></i><i></i></div>
   <div class="wrap">
@@ -1265,14 +1266,37 @@ function show(n){
 function modal(html,cls){$('mbox').className='panel box '+(cls||'');$('mbox').innerHTML=html;$('modal').classList.remove('hide');}
 function closeModal(){$('modal').classList.add('hide');}
 function toast(t,ms){const el=document.createElement('div');el.className='toast';el.textContent=t;$('stage').appendChild(el);setTimeout(()=>el.remove(),ms||1700);}
-async function toggleFS(){
-  try{
-    if(!document.fullscreenElement&&!document.webkitFullscreenElement){
-      const d=document.documentElement;await(d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen());
-      try{await screen.orientation.lock('landscape')}catch(e){}
-    }else await(document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen());
-  }catch(e){toast('当前环境不支持全屏，可把手机横过来玩');}
+/* 全屏：能用浏览器全屏就用；iPhone 等不支持的，教玩家“添加到主屏幕” */
+const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const canFS=()=>{const d=document.documentElement;return !!((d.requestFullscreen&&document.fullscreenEnabled!==false)||(d.webkitRequestFullscreen&&document.webkitFullscreenEnabled!==false));};
+const isApp=()=>{try{return navigator.standalone||matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches}catch(e){return false}};
+async function enterFS(){
+  const d=document.documentElement;
+  await(d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen());
+  try{await screen.orientation.lock('landscape')}catch(e){}
 }
+function fsHelp(){
+  const ios=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  let inFrame=false;try{inFrame=window.top!==window}catch(e){inFrame=true}
+  const body=inFrame?'<p>这个页面嵌在别的网页里，外层网页不允许它全屏。</p><p>在浏览器里单独打开本游戏，再点全屏就可以了。</p>'
+   :ios?'<p>iPhone 上的浏览器不支持网页全屏。</p><p>想全屏玩：点浏览器的<b>分享</b>按钮 → <b>添加到主屏幕</b>，以后从主屏幕的“欢乐掼蛋”图标打开，就是横屏全屏，断网也能玩。</p><p>现在也可以直接把手机横过来玩。</p>'
+   :'<p>当前浏览器不支持网页全屏。</p><p>可以用浏览器菜单里的“添加到主屏幕 / 安装应用”，从桌面图标打开就是全屏。</p>';
+  modal(`<h2>全屏</h2>${body}<div class="row"><button class="btn green" id="fsOk">知道了</button></div>`);
+  $('fsOk').onclick=closeModal;
+}
+async function toggleFS(){
+  if(isFS()){try{await(document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen())}catch(e){}return;}
+  if(isApp()&&!canFS())return toast('已经是全屏模式啦');
+  if(!canFS())return fsHelp();
+  try{await enterFS()}catch(e){fsHelp()}
+}
+/* 手机、平板在浏览器里打开时：第一次点屏幕就自动全屏 */
+(()=>{
+  let coarse=false;try{coarse=matchMedia('(pointer:coarse)').matches}catch(e){}
+  if(!coarse||isApp())return;
+  const go=e=>{document.removeEventListener('pointerup',go,true);if(e.target.closest&&e.target.closest('#bFS0,#bFS1,#bFS2'))return;if(!isFS()&&canFS())enterFS().catch(()=>{});};
+  document.addEventListener('pointerup',go,true);
+})();
 
 /* ===== 登录 ===== */
 function renderLogin(){
@@ -1685,7 +1709,7 @@ function bind(){
   $('bSwitch').onclick=()=>{SFX.click();ME=null;renderLogin();show('login');};
   $('bRank').onclick=()=>{SFX.click();ranking();};$('bRules').onclick=()=>{SFX.click();rules();};
   $('bSign').onclick=()=>{SFX.click();signIn();};$('bHist').onclick=()=>{SFX.click();histModal();};$('bSet').onclick=()=>{SFX.click();settings();};
-  $('bFS1').onclick=toggleFS;$('bFS2').onclick=toggleFS;
+  $('bFS0').onclick=toggleFS;$('bFS1').onclick=toggleFS;$('bFS2').onclick=toggleFS;
   $('bResume').onclick=()=>{SFX.click();resume();};
   for(const r of document.querySelectorAll('.room'))r.onclick=()=>{
     SFX.click();const d=+r.dataset.d;
