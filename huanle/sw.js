@@ -1,5 +1,5 @@
 // 离线缓存：首次打开时把整个游戏存下来，之后没网也能从主屏幕打开
-const V="huanle-96951033",CORE=["./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest", "./voice/aoj.mp3", "./voice/foxi.mp3", "./voice/hao.mp3", "./voice/hua.mp3", "./voice/jiao.mp3", "./voice/keai.mp3", "./voice/leng.mp3", "./voice/rexue.mp3"];
+const V="huanle-60434518",CORE=["./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest", "./voice/aoj.mp3", "./voice/foxi.mp3", "./voice/hao.mp3", "./voice/hua.mp3", "./voice/jiao.mp3", "./voice/keai.mp3", "./voice/leng.mp3", "./voice/rexue.mp3"];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("huanle-")&&k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
