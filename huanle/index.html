@@ -1292,7 +1292,7 @@ function login(p){ME=fixP(p);p.lastLogin=Date.now();DB.last=p.id;persist();goLob
 function newPlayer(){
   let av=Object.keys(ANI)[Object.keys(DB.players).length%8];
   modal(`<h2>新建玩家</h2>
-    <div class="field"><label for="npName">昵称（最多 8 个字）</label><input id="npName" maxlength="8" autocomplete="off" placeholder="给自己起个名字"></div>
+    <div class="field"><label for="npName">昵称（选填，最多 8 个字）</label><input id="npName" maxlength="8" autocomplete="off" placeholder="不填就用头像的名字"></div>
     <div class="field"><span>选择头像</span><div class="avs" id="npAv">${Object.keys(ANI).map(k=>`<button data-k="${k}" class="${k===av?'on':''}" aria-label="${ANAME[k]}"><svg class="i"><use href="#a-${k}"/></svg></button>`).join('')}</div></div>
     <div class="field"><label for="npPw">登录密码（选填，4–8 位）</label><input id="npPw" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="不填则点头像直接登录"></div>
     <div class="err" id="npErr"></div>
@@ -1300,8 +1300,9 @@ function newPlayer(){
   $('npAv').onclick=e=>{const b=e.target.closest('button');if(!b)return;av=b.dataset.k;for(const x of $('npAv').children)x.classList.toggle('on',x===b);SFX.click();};
   $('npC').onclick=closeModal;
   $('npOk').onclick=()=>{
-    const name=$('npName').value.trim(),pw=$('npPw').value;
-    if(!name)return $('npErr').textContent='请输入昵称';
+    let name=$('npName').value.trim();const pw=$('npPw').value;
+    const taken=n=>Object.values(DB.players).some(p=>p.name===n);
+    if(!name){const base=ANAME[av]||'玩家';name=base;for(let i=2;taken(name);i++)name=base+i;}
     if(Object.values(DB.players).some(p=>p.name===name))return $('npErr').textContent='这个昵称已经有人用了';
     if(pw&&(pw.length<4||pw.length>8))return $('npErr').textContent='密码需要 4–8 位';
     const p=fixP({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,av,pw:pw?hashPw(name+':'+pw):'',score:0,save:null,created:Date.now(),lastLogin:Date.now()});
