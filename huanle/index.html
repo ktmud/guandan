@@ -319,6 +319,69 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 .stk .ph{grid-column:span 2;font-size:16px;color:#3a2410;padding:10px 6px}
 .portrait-tip{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 安全区（刘海、圆角、底部横条），数值由脚本按舞台坐标写入 ===== */
+#stage{--sl:0px;--sr:0px;--st:0px;--sb:0px;--hh:290px}
+.tbar{padding-left:calc(14px + var(--sl));padding-right:calc(14px + var(--sr))}
+#s3{left:calc(22px + var(--sl))}#s1{right:calc(22px + var(--sr))}#s0{left:calc(18px + var(--sl))}
+#p3{left:calc(140px + var(--sl))}#p1{right:calc(140px + var(--sr))}
+.tools{right:calc(14px + var(--sr))}.cnter{left:calc(12px + var(--sl))}
+#hand{bottom:var(--sb);height:var(--hh)}
+.ltop{left:calc(24px + var(--sl));right:calc(24px + var(--sr))}
+#scr-login .wrap{padding-left:calc(40px + var(--sl));padding-right:calc(40px + var(--sr))}
+#bFS0{right:calc(14px + var(--sr)) !important}
+
+/* ===== 手机布局：舞台高 500，元素实际显示约大 1.4 倍 ===== */
+#stage.m .tbar{height:48px}
+#stage.m .tbar .info{display:none}
+#stage.m .lvbox{top:5px;left:calc(50% - 46px)}
+#stage.m .seat .av{width:62px;height:62px}
+#stage.m .seat .nm{font-size:16px;max-width:130px}
+#stage.m .seat .cnt{font-size:22px}
+#stage.m .seat .tag{display:none}
+#stage.m #s2{top:52px}#stage.m #s2 .av{width:54px;height:54px}
+#stage.m #s1,#stage.m #s3{top:104px}
+#stage.m #s0{top:auto;bottom:calc(8px + var(--sb));left:calc(12px + var(--sl))}#stage.m #s0 .av{width:58px;height:58px}#stage.m #s0 .nm{max-width:96px}
+#stage.m .pa{font-size:10.5px}
+#stage.m .pa .tt{top:-21px;font-size:14px}
+#stage.m #p2{top:68px;left:calc(50% + 160px);transform:none;justify-content:flex-start}
+#stage.m #p0{top:136px}
+#stage.m #p1{right:calc(158px + var(--sr));top:126px}#stage.m #p3{left:calc(158px + var(--sl));top:126px}
+#stage.m .acts{top:214px;gap:16px}
+#stage.m .acts .btn{min-width:112px}
+#stage.m .clock{top:206px;left:calc(50% - 262px)}
+#stage.m .selinfo{top:222px;left:calc(50% + 206px)}
+#stage.m .tools{top:auto;bottom:calc(6px + var(--sb));right:calc(8px + var(--sr));gap:6px}
+#stage.m .cnter{top:54px}
+#stage.m #scr-game::before{top:11%;bottom:34%;left:6%;right:6%}
+#stage.m .tlogo{top:34%;font-size:52px}
+#stage.m #hand .card{font-size:13.5px}
+#stage.m #hand .card .cor b{font-size:1.9em}
+#stage.m #hand .card .cor i{font-size:1.55em}
+#stage.m .big{font-size:76px}
+#stage.m .toast{top:170px}
+/* 大厅 */
+#stage.m .ltop{top:10px;gap:10px}
+#stage.m .lib{width:62px;height:62px;border-radius:16px}
+#stage.m .me{padding:6px 18px 6px 6px}#stage.m .me .av{width:56px;height:56px}#stage.m .me b{font-size:21px}
+#stage.m .rooms{top:84px;transform:scale(.8);transform-origin:50% 0;gap:30px}
+#stage.m .room p{font-size:19px;top:254px;line-height:1.2;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.m .room .go{bottom:12px}
+#stage.m .resume{top:auto;bottom:calc(14px + var(--sb));left:calc(20px + var(--sl));transform:none}
+#stage.m .stats{bottom:calc(10px + var(--sb));left:auto;right:calc(20px + var(--sr));transform:none;padding:6px 10px}
+#stage.m .stats b{font-size:22px}
+/* 登录页 */
+#stage.m .logo{font-size:84px}
+#stage.m .hero .sub{font-size:21px}
+#stage.m .hero svg.scene{width:400px;height:230px}
+#stage.m .login{width:420px;padding:16px 20px 20px;gap:10px}
+#stage.m .plist{max-height:250px}
+/* 弹窗 */
+#stage.m .box{max-height:96%;padding:18px 24px 20px}
+#stage.m .box h2{font-size:30px;margin-bottom:6px}
+#stage.m .box .field{margin:7px 0}
+#stage.m .avs{grid-template-columns:repeat(8,58px);gap:12px;justify-content:center}
+#stage.m .box .row{margin-top:10px}
 </style>
 </head>
 <body>
@@ -1144,14 +1207,14 @@ const pickLine=(pers,kind,n)=>{const a=(PERS[pers]||PERS.rexue)[kind];if(!a)retu
 const FX={cv:null,cx:null,P:[],run:false,k:1,last:0};
 const RMOT=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
 let STG={s:1,rot:false};
-function fxResize(){if(!FX.cv){FX.cv=$('pfx');FX.cx=FX.cv.getContext('2d');}const k=Math.min(2,Math.max(.75,(window.devicePixelRatio||1)*STG.s));FX.k=k;FX.cv.width=Math.round(SW*k);FX.cv.height=Math.round(720*k);FX.cv.style.width=SW+'px';FX.cv.style.height='720px';}
+function fxResize(){if(!FX.cv){FX.cv=$('pfx');FX.cx=FX.cv.getContext('2d');}const k=Math.min(2,Math.max(.75,(window.devicePixelRatio||1)*STG.s));FX.k=k;FX.cv.width=Math.round(SW*k);FX.cv.height=Math.round(SH*k);FX.cv.style.width=SW+'px';FX.cv.style.height=SH+'px';}
 function toStage(dx,dy){return STG.rot?[dy/STG.s,-dx/STG.s]:[dx/STG.s,dy/STG.s];}
-function stagePt(el){const r=el.getBoundingClientRect(),s=$('stage').getBoundingClientRect();const[x,y]=toStage(r.left+r.width/2-(s.left+s.width/2),r.top+r.height/2-(s.top+s.height/2));return{x:SW/2+x,y:360+y};}
+function stagePt(el){const r=el.getBoundingClientRect(),s=$('stage').getBoundingClientRect();const[x,y]=toStage(r.left+r.width/2-(s.left+s.width/2),r.top+r.height/2-(s.top+s.height/2));return{x:SW/2+x,y:SH/2+y};}
 function fxAdd(p){if(FX.P.length>700)return;FX.P.push(p);if(!FX.run){FX.run=true;FX.last=performance.now();requestAnimationFrame(fxLoop);}}
 function star(c,r){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.closePath();c.fill();}
 function fxLoop(now){
   const dt=Math.min(.05,(now-FX.last)/1000);FX.last=now;
-  const c=FX.cx,P=FX.P;c.setTransform(FX.k,0,0,FX.k,0,0);c.clearRect(0,0,SW,720);
+  const c=FX.cx,P=FX.P;c.setTransform(FX.k,0,0,FX.k,0,0);c.clearRect(0,0,SW,SH);
   for(let i=P.length-1;i>=0;i--){
     const p=P[i];p.t+=dt;if(p.t<0)continue;if(p.t>p.life){P.splice(i,1);continue;}
     p.vx*=p.drag;p.vy=p.vy*p.drag+p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;
@@ -1165,7 +1228,7 @@ function fxLoop(now){
     c.restore();
   }
   c.globalAlpha=1;c.globalCompositeOperation='source-over';
-  if(P.length)requestAnimationFrame(fxLoop);else{FX.run=false;c.clearRect(0,0,SW,720);}
+  if(P.length)requestAnimationFrame(fxLoop);else{FX.run=false;c.clearRect(0,0,SW,SH);}
 }
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const pick1=a=>a[Math.random()*a.length|0];
@@ -1247,31 +1310,57 @@ function unlockAudio(){
 }
 document.addEventListener('visibilitychange',()=>{const c=AUD.ctx;if(!c)return;if(document.hidden){c.suspend().catch(()=>{});try{speechSynthesis.cancel()}catch(e){}}else c.resume().then(()=>{if(AUD.mus)AUD.mus.next=Math.max(AUD.mus.next,c.currentTime+.05);}).catch(()=>{});});
 
-/* ===== 屏幕与适配 ===== */
-let SW=1280;
-/* iPhone 主屏幕模式下，浏览器报告的高度会少算顶部状态栏，导致底部空一条；这里改用整块屏幕的尺寸 */
+/* ===== 屏幕与适配 =====
+   舞台按屏幕比例伸缩：宽 1080–2000、高 720–900（设计坐标），尽量铺满不留边；
+   竖着拿手机时整体转 90°；刘海、圆角、底部横条等安全区换算成舞台坐标写进 CSS 变量 --sl/--sr/--st/--sb。 */
+let SW=1280,SH=720,SAFE={l:0,r:0,t:0,b:0};
+const safeProbe=(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';(document.body||document.documentElement).appendChild(d);return d;})();
+function safeInsets(){try{const c=getComputedStyle(safeProbe);return{t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0};}catch(e){return{t:0,r:0,b:0,l:0}}}
+const isStandalone=()=>{try{return !!navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches}catch(e){return false}};
+/* iPhone 主屏幕模式下，浏览器报告的高度会少算顶部状态栏，底部会空一条：这时改用整块屏幕的尺寸 */
 function viewSize(){
   let vw=innerWidth,vh=innerHeight;
   try{
-    if(navigator.standalone&&screen.width&&screen.height){
-      const por=vh>vw,sw=por?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height),sh=por?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+    if(isStandalone()&&screen.width&&screen.height){
+      const por=vh>vw,lo=Math.min(screen.width,screen.height),hi=Math.max(screen.width,screen.height);
+      const sw=por?lo:hi,sh=por?hi:lo;
       if(Math.abs(sw-vw)<=80&&sh>=vh&&sh-vh<=80){vw=sw;vh=sh;}
     }
   }catch(e){}
   return [vw,vh];
 }
+let fitKey='';
 function fitStage(){
-  const [vw,vh]=viewSize(),por=vh>vw;
+  const [vw,vh]=viewSize(),por=vh>vw,st0=$('stage');
+  const w=por?vh:vw,h=por?vw:vh,ar=w/h;
+  /* 手机（横过来后短边不到 560）：设计高度改为 500，整体放大约 1.4 倍，并换成紧凑布局 */
+  const mob=h<560,base=mob?500:720;
+  SW=Math.round(Math.max(mob?860:1080,Math.min(2000,base*ar)));
+  SH=Math.round(Math.max(base,Math.min(base*1.25,SW/ar)));
+  st0.classList.toggle('m',mob);Object.assign(HC,mob?HC_M:HC_D);
+  const s=Math.min(w/SW,h/SH),st=$('stage');STG={s,rot:por};
   for(const el of[document.documentElement,document.body])el.style.height=vh+'px';
-  const st0=$('stage');st0.style.left=vw/2+'px';st0.style.top=vh/2+'px';
-  const w=por?vh:vw,h=por?vw:vh;
-  SW=Math.max(1080,Math.min(1560,Math.round(720*w/h)));
-  const s=Math.min(w/SW,h/720),st=$('stage');STG={s,rot:por};
-  st.style.width=SW+'px';st.style.transform=`translate(-50%,-50%)${por?' rotate(90deg)':''} scale(${s})`;
+  st.style.left=vw/2+'px';st.style.top=vh/2+'px';
+  st.style.width=SW+'px';st.style.height=SH+'px';
+  st.style.transform=`translate(-50%,-50%)${por?' rotate(90deg)':''} scale(${s})`;
+  /* 安全区：屏幕像素 → 舞台坐标（转 90° 时四边对调），再留出画面本身没铺到的部分 */
+  const i=safeInsets(),padX=(w-SW*s)/2,padY=(h-SH*s)/2;
+  const e=por?{t:i.r,r:i.b,b:i.l,l:i.t}:i;
+  const q=x=>Math.max(0,Math.round(x/s));
+  SAFE={l:q(e.l-padX),r:q(e.r-padX),t:q(e.t-padY),b:q(e.b-padY)};
+  for(const k of'lrtb')st.style.setProperty('--s'+k,SAFE[k]+'px');
+  st.style.setProperty('--hh',HC.h+'px');
+  document.documentElement.classList.toggle('por',por);
+  const k=[vw,vh,SW,SH,SAFE.l,SAFE.r,SAFE.t,SAFE.b].join();if(k===fitKey)return;fitKey=k;
   fxResize();
   if(G&&$('scr-game').classList.contains('on')){handKey='';renderHand();}
 }
+/* 横竖屏切换、地址栏收起、分屏等：尺寸常常过一会儿才稳定，多量几次 */
+function refit(){fitStage();for(const t of[120,350,800])setTimeout(fitStage,t);}
+/* 离线应用有新版本时：不在牌桌上就立刻刷新，否则等离开牌桌再刷新 */
+window.__canReload=()=>!$('scr-game').classList.contains('on');
 function show(n){
+  if(n!=='game'&&window.__swPending&&window.__swPending()){location.reload();return;}
   for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id==='scr-'+n);
   musicPlay(n==='game'?'table':'lobby');
   try{vbNeed(n==='game'&&G&&ME?[0,1,2,3].map(persOf):ME?[ME.pers]:[]);}catch(e){}
@@ -1661,9 +1750,11 @@ function handCols(){
     ...seqs.map(g=>({ids:dispOrder(g).reverse(),tag:TAG[g.type],kind:'seq'}))
   ];
 }
-const HC={cw:82.5,ch:116.25,h:290,pad:6,off:28,lift:30,side:150};
+const HC_D={cw:82.5,ch:116.25,h:290,pad:6,off:28,lift:30,side:150};
+const HC_M={cw:74.25,ch:104.625,h:232,pad:4,off:30,lift:22,side:104};
+const HC={...HC_D};
 function renderHand(deal){
-  const hand=$('hand'),key=sortMode+'|'+L+'|'+G.phase+'|'+SW+'|'+G.hands[0].join(',');
+  const hand=$('hand'),key=sortMode+'|'+L+'|'+G.phase+'|'+SW+'|'+HC.cw+'|'+SAFE.l+'|'+SAFE.r+'|'+G.hands[0].join(',');
   if(key===handKey&&!deal){for(const el of hand.querySelectorAll('.card'))el.classList.toggle('sel',sel.has(+el.dataset.id));updateSel();return;}
   handKey=key;
   const cols=handCols();handIds=cols.flatMap(c=>c.ids);
@@ -1671,8 +1762,8 @@ function renderHand(deal){
   if(!cols.length){hand.innerHTML='';updateSel();return;}
   const{cw,ch,h,pad}=HC,n=cols.length,maxN=Math.max(...cols.map(c=>c.ids.length));
   const off=maxN>1?Math.min(HC.off,(h-pad-HC.lift-ch)/(maxN-1)):0;
-  const avail=SW-2*HC.side,cwid=n>1?Math.min(cw+8,(avail-cw)/(n-1)):0;
-  let x=HC.side+(avail-((n-1)*cwid+cw))/2,k=0;const base=h-pad-ch,parts=[],ret=G.phase==='return';
+  const sL=HC.side+SAFE.l,avail=SW-sL-HC.side-SAFE.r,cwid=n>1?Math.min(cw+8,(avail-cw)/(n-1)):0;
+  let x=sL+(avail-((n-1)*cwid+cw))/2,k=0;const base=h-pad-ch,parts=[],ret=G.phase==='return';
   cols.forEach((c,ci)=>{
     const m=c.ids.length;
     c.ids.forEach((id,i)=>{parts.push(cardHTML(id,(sel.has(id)?'sel':'')+(ret&&!canReturn(id)?' dim':''),`left:${x.toFixed(1)}px;top:${(base-(m-1-i)*off).toFixed(1)}px;z-index:${ci*20+i}${deal?`;animation-delay:${k*24}ms;--dx:${(SW/2-cw/2-x).toFixed(0)}px`:''}`));k++;});
@@ -1722,7 +1813,7 @@ function bind(){
   $('bSwitch').onclick=()=>{SFX.click();ME=null;renderLogin();show('login');};
   $('bRank').onclick=()=>{SFX.click();ranking();};$('bRules').onclick=()=>{SFX.click();rules();};
   $('bSign').onclick=()=>{SFX.click();signIn();};$('bHist').onclick=()=>{SFX.click();histModal();};$('bSet').onclick=()=>{SFX.click();settings();};
-  $('bFS0').onclick=toggleFS;$('bFS1').onclick=toggleFS;$('bFS2').onclick=toggleFS;
+  for(const id of['bFS0','bFS1','bFS2']){const b=$(id);b.onclick=toggleFS;if(!canFS()||isApp())b.style.display='none';}
   $('bResume').onclick=()=>{SFX.click();resume();};
   for(const r of document.querySelectorAll('.room'))r.onclick=()=>{
     SFX.click();const d=+r.dataset.d;
@@ -1764,7 +1855,7 @@ function bind(){
     else if((e.key===' '||e.key==='p')&&!$('acts').classList.contains('hide')&&!$('bPass').disabled){e.preventDefault();$('bPass').click();}
     else if(e.key==='h'&&!$('acts').classList.contains('hide'))$('bHint').click();
   });
-  addEventListener('resize',fitStage);
+  addEventListener('resize',refit);addEventListener('orientationchange',refit);try{screen.orientation.addEventListener('change',refit)}catch(e){}try{visualViewport.addEventListener('resize',refit)}catch(e){}document.addEventListener('visibilitychange',()=>{if(!document.hidden)refit();});document.addEventListener('fullscreenchange',refit);
 }
 function start(data){
   buildSprite();bind();fitStage();renderLogin();show('login');
@@ -1775,5 +1866,5 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 
 }
 </script>
-<!--app--><script>if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script><!--/app--></body>
+<!--app--><script>/* 离线应用：注册缓存脚本；联网时定期检查新版本，下载好后在不打断游戏时自动刷新 */if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>{const t0=Date.now(),sw=navigator.serviceWorker,had=!!sw.controller;let pend=false;const ok=()=>window.__canReload?window.__canReload():Date.now()-t0<6000;window.__swPending=()=>pend;sw.addEventListener('controllerchange',()=>{if(!had)return;if(ok())location.reload();else pend=true;});sw.register('sw.js').then(r=>{const chk=()=>{if(navigator.onLine!==false)r.update().catch(()=>{})};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('online',chk);setInterval(chk,20*60e3);}).catch(()=>{});})</script><!--/app--></body>
 </html>

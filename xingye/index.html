@@ -530,5 +530,4 @@ if(e.code==='Space'){e.preventDefault();hint()}
 if(e.key==='Enter')play()
 })
 audioIcon();load(db.id)
-</script></html>
-<!--app--><script>if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script><!--/app-->
+</script></html><!--app--><script>/* 离线应用：注册缓存脚本；联网时定期检查新版本，下载好后在不打断游戏时自动刷新 */if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>{const t0=Date.now(),sw=navigator.serviceWorker,had=!!sw.controller;let pend=false;const ok=()=>window.__canReload?window.__canReload():Date.now()-t0<6000;window.__swPending=()=>pend;sw.addEventListener('controllerchange',()=>{if(!had)return;if(ok())location.reload();else pend=true;});sw.register('sw.js').then(r=>{const chk=()=>{if(navigator.onLine!==false)r.update().catch(()=>{})};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('online',chk);setInterval(chk,20*60e3);}).catch(()=>{});})</script><!--/app-->
