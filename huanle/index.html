@@ -2140,9 +2140,15 @@ function bind(){
   const hand=$('hand');let drag=null;
   const paint=()=>{for(const el of hand.querySelectorAll('.card'))el.classList.toggle('sel',sel.has(+el.dataset.id));};
   const touch=id=>{if(drag.seen.has(id))return;drag.seen.add(id);drag.mode?sel.add(id):sel.delete(id);paint();SFX.pick();};
-  hand.addEventListener('pointerdown',e=>{const el=e.target.closest('.card');if(!el)return;e.preventDefault();const id=+el.dataset.id;if(!handIds.includes(id))return;drag={mode:!sel.has(id),seen:new Set()};touch(id);try{hand.setPointerCapture(e.pointerId)}catch(_){}});
-  hand.addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),c=el&&el.closest&&el.closest('#hand .card');if(c&&handIds.includes(+c.dataset.id))touch(+c.dataset.id);});
-  const end=()=>{if(drag){drag=null;updateSel();}};
+  /* 滑动选牌：开始时记下每张牌的位置和叠放次序，之后按这份快照判断手指下是哪张牌。
+     这样牌被选中抬起也不影响判断；两次移动事件之间的路径逐段补点，手指划得快也不会漏牌。 */
+  const snap=()=>[...hand.querySelectorAll('.card')].map(el=>({id:+el.dataset.id,r:el.getBoundingClientRect(),z:+(el.style.zIndex||0)})).filter(c=>handIds.includes(c.id));
+  const hit=(x,y)=>{let b=null;for(const c of drag.cards){const r=c.r;if(x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom&&(!b||c.z>=b.z))b=c;}return b&&b.id;};
+  const sweep=(x,y)=>{const dx=x-drag.x,dy=y-drag.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));for(let i=1;i<=n;i++){const id=hit(drag.x+dx*i/n,drag.y+dy*i/n);if(id!=null)touch(id);}drag.x=x;drag.y=y;};
+  hand.addEventListener('pointerdown',e=>{const el=e.target.closest('.card');if(!el)return;e.preventDefault();const id=+el.dataset.id;if(!handIds.includes(id))return;
+    drag={mode:!sel.has(id),seen:new Set(),cards:snap(),x:e.clientX,y:e.clientY};touch(id);try{hand.setPointerCapture(e.pointerId)}catch(_){}});
+  hand.addEventListener('pointermove',e=>{if(!drag)return;const es=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of(es.length?es:[e]))sweep(q.clientX,q.clientY);});
+  const end=e=>{if(drag){if(e&&e.type==='pointerup')sweep(e.clientX,e.clientY);drag=null;updateSel();}};
   hand.addEventListener('pointerup',end);hand.addEventListener('pointercancel',end);
   addEventListener('keydown',e=>{
     if(!G||!$('scr-game').classList.contains('on')||!$('modal').classList.contains('hide'))return;
