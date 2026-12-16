@@ -836,6 +836,81 @@ function aiReturn(hand){
   const el=hand.filter(canReturn),pool=el.length?el:[sortHand(hand).slice(-1)[0]];
   let best=pool[0],bc=1e9;for(const i of pool){const c=plan(hand.filter(x=>x!==i)).cost+val(i)*0.01;if(c<bc){bc=c;best=i;}}return best;
 }
+/* ===== 高手场 AI：残局推演 =====
+   有人剩牌不多时，AI 会“算牌”：已出的牌和自己的手牌是确定的，把剩下的牌随机分给其他三家，
+   生成多种可能的局面；每个候选出法都在同一批局面里打到底，比较本队平均升级数。
+   只有比常规打法好得明显（超出统计误差）才改用推演的出法。
+   浏览器里分成很多小段计算，每段约 10 毫秒，不卡界面。 */
+var MC_GATE=10,MC_Z=1.5,MC_MS=1500,MC_MAXR=120;
+function cloneG(G){return{diff:G.diff,lv:G.lv.slice(),decl:G.decl,hands:G.hands.map(h=>h.slice()),turn:G.turn,last:G.last?{seat:G.last.seat,c:G.last.c}:null,passes:G.passes,table:[null,null,null,null],finished:G.finished.slice(),played:[],phase:'play',newTrick:G.newTrick,myBombs:0};}
+function teamValue(order,team){
+  const o=order.slice();for(let d=1;d<=4;d++){const x=(o[o.length-1]+d)%4;if(!o.includes(x))o.push(x);}
+  const win=o[0]%2,mp=o.indexOf((o[0]+2)%4),up=[0,3,2,1][mp];
+  return win===team?up:-up;
+}
+function rollout(G0,seat,first){
+  const G=cloneG(G0);
+  let c=first,s=seat,guard=0;
+  while(guard++<300){
+    const ev=applyMove(G,s,c);
+    if(ev.over)break;
+    s=G.turn;c=aiMove(G,s);
+    if(!G.last&&!c){c=pick([G.hands[s][0]],null);}
+  }
+  return teamValue(G.finished,seat%2);
+}
+// 生成一个可能的局面：未知的牌随机分给另外三家（张数对得上）
+function determinize(G,seat){
+  const known=new Set(G.hands[seat]);for(const i of G.played)known.add(i);
+  const unk=[];for(let i=0;i<108;i++)if(!known.has(i))unk.push(i);
+  for(let i=unk.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=unk[i];unk[i]=unk[j];unk[j]=t;}
+  const D=cloneG(G);let k=0;
+  for(let s=0;s<4;s++){if(s===seat)continue;const n=G.hands[s].length;D.hands[s]=unk.slice(k,k+n);k+=n;}
+  return D;
+}
+function mcCands(G,seat){
+  const key=c=>c?c.ids.slice().sort((a,b)=>a-b).join():'pass';const seen=new Set(),out=[];
+  const add=c=>{const k=key(c);if(seen.has(k))return;seen.add(k);out.push(c);};
+  if(G.last){const ev=evalFollow(G,seat);add(null);for(const e of ev.slice(0,7))add(e.c);}
+  else{const h=G.hands[seat];const all=pick(h,null);if(all)return[all];add(aiLead(G,seat));const{cands,bombs}=leadOptions(G,seat);
+    for(const c of cands.slice().sort((a,b)=>leadKey(a)-leadKey(b)).slice(0,7))add(c);for(const b of bombs.slice(0,2))add(b);
+    const gp=genPlays(h,null).filter(c=>!isBomb(c)).sort((a,b)=>b.n-a.n||a.v-b.v).slice(0,3);for(const c of gp)add(c);}
+  return out;
+}
+
+// 是否值得推演：有人剩牌不多（残局）
+function mcWorth(G,seat){let m=99;for(let s=0;s<4;s++)if(!G.finished.includes(s))m=Math.min(m,G.hands[s].length);return m<=MC_GATE||G.hands[seat].length<=MC_GATE+2;}
+// 选出比常规打法好得明显的出法，没有就用常规打法
+function mcPickBest(cands,bi0,sum,sq,n){
+  let best=bi0,bs=0;
+  for(let i=0;i<cands.length;i++){if(i===bi0)continue;const m=sum[i]/n,vr=Math.max(1e-9,sq[i]/n-m*m),se=Math.sqrt(vr/n);
+    if(m>MC_Z*se&&m>0.1&&m>bs){bs=m;best=i;}}
+  return cands[best];
+}
+/* 异步思考：done(出法)。alive() 返回 false 时放弃（比如玩家退出了牌局） */
+function mcThink(G,seat,done,alive){
+  const base=aiMove(G,seat);
+  if(!mcWorth(G,seat))return done(base);
+  const k=c=>c?c.ids.slice().sort((a,b)=>a-b).join():'pass';
+  const S=cloneG(G);S.played=G.played.slice();
+  let cands=mcCands(S,seat);const bk=k(base);
+  if(!cands.some(c=>k(c)===bk))cands.unshift(base);
+  if(cands.length<=1)return done(base);
+  const bi0=cands.findIndex(c=>k(c)===bk),nc=cands.length,sum=Array(nc).fill(0),sq=Array(nc).fill(0),t0=Date.now();let n=0,D=null,v=[],ci=0;
+  const slice=()=>{
+    if(alive&&!alive())return;
+    const ts=Date.now();
+    // 每推演一次就看一下时间，单段不超过约 8 毫秒
+    while(Date.now()-ts<8&&n<MC_MAXR){
+      if(!D){D=determinize(S,seat);v=[];ci=0;}
+      v.push(rollout(D,seat,cands[ci++]));
+      if(ci===nc){for(let i=0;i<nc;i++){const d=v[i]-v[bi0];sum[i]+=d;sq[i]+=d*d;}n++;D=null;}
+    }
+    if(n>=MC_MAXR||Date.now()-t0>=MC_MS)return done(n?mcPickBest(cands,bi0,sum,sq,n):base);
+    setTimeout(slice,0);
+  };
+  setTimeout(slice,0);
+}
 /* ===== 美术：可爱贴图 ===== */
 const ANI={
  cat:{bg:'#ffe2c6',head:'#f7a65a',ear:'pointy',inner:'#ffd0aa',muzzle:'#fff3e3',wh:1,stripe:1},
@@ -1757,7 +1832,7 @@ function startPlay(){
   $('trib').classList.add('hide');
   if(DB.set.dbl&&!G.dblDone)return startDouble();G.phase='play';G.turn=G.trib.leader;G.trib=null;saveG();renderAll();step();
 }
-const SPD=[1.45,1,.6];
+const SPD=[1.45,1,.6];let thinkId=0;
 function step(extra){
   clearTimeout(aiT);stopClock();ringStop();
   if(!G||G.phase!=='play'||paused)return;
@@ -1766,6 +1841,9 @@ function step(extra){
   if(s===0&&!trust){startClock(DB.set.timer);SFX.turn();return;}
   const meOut=G.finished.includes(0);
   const delay=(extra||0)+(s===0?450:((meOut?380:(G.last?560:720))+Math.random()*(meOut?150:520))*SPD[DB.set.speed]);
+  /* 高手场：AI 边等边推演（残局时最多想 1.5 秒），想完再按原来的节奏出牌 */
+  if(G.diff===2){const g=G,id=++thinkId,t0=Date.now(),ok=()=>id===thinkId&&G===g&&G.phase==='play'&&G.turn===s&&!paused;
+    mcThink(G,s,c=>{if(!ok())return;aiT=setTimeout(()=>{if(ok())doMove(s,c);},Math.max(0,delay-(Date.now()-t0)));},ok);return;}
   aiT=setTimeout(()=>{if(!G||G.phase!=='play'||G.turn!==s||paused)return;doMove(s,aiMove(G,s));},delay);
 }
 function startClock(n){
