@@ -157,7 +157,7 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 @keyframes bub{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 
 .pa{position:absolute;display:flex;align-items:flex-start;font-size:12px;z-index:2;pointer-events:none}
-.pa .card{position:relative;margin-left:-3.45em;flex:none}.pa .card:first-child{margin-left:0}
+.pa .card{position:relative;margin-left:-3.45em;flex:none}.pa .card:first-child,.pa .tt+.card{margin-left:0}
 .pa .tt{position:absolute;top:-24px;left:50%;transform:translateX(-50%);padding:0 10px;border-radius:999px;background:rgba(0,0,0,.45);font-size:14px;white-space:nowrap;font-family:"ZCOOL KuaiLe",sans-serif}
 .pass{font-size:34px;color:#e8fff2;text-shadow:0 3px 0 #0b4a31,2px 0 0 #0b4a31,-2px 0 0 #0b4a31,0 -2px 0 #0b4a31;animation:bub .2s}
 #p0{left:50%;top:292px;transform:translateX(-50%);justify-content:center}
@@ -400,7 +400,7 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 #stage.m .box>.row:last-child{position:sticky;bottom:-20px;margin:8px -24px -20px;padding:10px 24px 16px;background:linear-gradient(rgba(255,253,245,0),#fffdf5 26%);z-index:3}
 
 /* 手机：进贡面板压缩到手牌上方，不挡手牌 */
-#stage.m .trib{top:50px;width:auto;min-width:520px;max-width:calc(100% - 260px);padding:6px 16px 10px}
+#stage.m .trib{top:50px;width:auto;padding:6px 16px 10px}
 #stage.m .trib h2{font-size:22px;margin:0 0 2px}
 #stage.m .trows{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:0 26px}
 #stage.m .trow{gap:7px;margin:2px 0;font-size:15px;white-space:nowrap}
@@ -416,6 +416,25 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 .seat .db{position:absolute;top:-12px;left:-22px;z-index:2;padding:2px 9px;border-radius:10px;font-size:14px;font-weight:800;font-style:normal;white-space:nowrap;color:#fff;background:linear-gradient(#ffb347,#ff7a1a);box-shadow:0 3px 0 #c45a00;transform:rotate(-10deg);animation:rk .3s ease-out both}
 .seat .db.x4{background:linear-gradient(#ff7a8a,#e5384f);box-shadow:0 3px 0 #a81f33}
 .pts .xm{font-size:.6em;margin-left:10px;padding:0 10px;border-radius:999px;background:#ffe3c2;color:#c4400f;vertical-align:middle}
+
+/* 防重叠：出牌区按 --k 缩放，锚点由脚本根据头像位置计算 */
+#p0,#p2{transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 0}
+#p1{transform:scale(var(--k,1));transform-origin:100% 0}
+#p3{transform:scale(var(--k,1));transform-origin:0 0}
+#stage.m #p2{transform:scale(var(--k,1));transform-origin:0 0}
+.bub.r::after{right:-6px;top:20px}.bub.t::after{left:24px;top:-6px}.bub.tr::after{right:24px;top:-6px}
+/* 大厅：继续上局放在场次和战绩之间，手机上与精简的战绩并排 */
+.resume{top:auto;bottom:118px}
+#stage.m .resume{top:auto;bottom:calc(14px + var(--sb));left:calc(20px + var(--sl));transform:none;font-size:16px;gap:10px}
+#stage.m #scr-lobby.hasres .stats div.opt{display:none}
+.trow>*{flex:none}
+.trib{transform-origin:0 0}
+#stage.m .trow .av{display:none}#stage.m .trow{gap:6px;font-size:17px}#stage.m .trow .card{font-size:7.5px}#stage.m .trows{gap:0 30px}
+#p3 .tt,#stage.m #p2 .tt{left:0;transform:none}#p1 .tt{left:auto;right:0;transform:none}
+.trows{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:0 30px}
+.trow .mc{display:none;padding:1px 8px;border-radius:7px;background:#fff;border:2px solid #d8c7b0;color:#2b2b2b;font:800 19px/1.2 "Trebuchet MS",Arial,sans-serif;white-space:nowrap}.trow .mc.red{color:#e0262f}
+#stage.m .trow .card{display:none}#stage.m .trow .mc{display:inline-block}#stage.m .trow{margin:5px 0}
+#stage.m .trib h2{display:none}#stage.m .trib{padding:8px 16px 10px}
 </style>
 </head>
 <body>
@@ -1564,6 +1583,7 @@ function fitStage(){
   const k=[vw,vh,SW,SH,SAFE.l,SAFE.r,SAFE.t,SAFE.b].join();if(k===fitKey)return;fitKey=k;
   fxResize();
   if(G&&$('scr-game').classList.contains('on')){handKey='';renderHand();}
+  qFit();if($('scr-lobby').classList.contains('on'))fitLobby();
 }
 /* 横竖屏切换、地址栏收起、分屏等：尺寸常常过一会儿才稳定，多量几次 */
 function refit(){fitStage();for(const t of[120,350,800])setTimeout(fitStage,t);}
@@ -1664,9 +1684,10 @@ function goLobby(fresh){
 function renderLobby(){
   $('meCard').innerHTML=`<svg class="av"><use href="#a-${esc(ME.av)}"/></svg><div><b>${esc(ME.name)}</b><span class="ttl">${titleOf(ME.score)}</span><span class="pz">${PERS[ME.pers].n}</span>　<span class="coin">${ME.score}</span></div>`;
   const st=ME.st,wr=st.r?Math.round(st.rw/st.r*100):0;
-  $('stats').innerHTML=[[st.r,'总局数'],[wr+'%','胜率'],[st.m,'总盘数'],[st.mw,'过 A 胜盘'],[st.top,'头游次数'],[st.bomb,'打出炸弹']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('stats').innerHTML=[[st.r,'总局数'],[wr+'%','胜率'],[st.m,'总盘数'],[st.mw,'过 A 胜盘'],[st.top,'头游次数'],[st.bomb,'打出炸弹']].map(([v,l],i)=>`<div${i===2||i===3||i===5?' class="opt"':''}><b>${v}</b><span>${l}</span></div>`).join('');
   const sv=ME.save;$('resume').classList.toggle('hide',!sv);
-  if(sv)$('resumeTxt').textContent=`有一盘未完成：${DIFF[sv.diff]} · 第 ${sv.round} 局 · 我方 ${RS(sv.lv[0])} 对方 ${RS(sv.lv[1])}`;
+  if(sv)$('resumeTxt').textContent=`上次没打完：${DIFF[sv.diff]} · 第 ${sv.round} 局 · ${RS(sv.lv[0])} 比 ${RS(sv.lv[1])}`;
+  $('scr-lobby').classList.toggle('hasres',!!sv);requestAnimationFrame(fitLobby);
   $('signDot').classList.toggle('hide',signState().done);
 }
 function signState(){
@@ -1761,7 +1782,8 @@ function nextRound(){
   setTimeout(()=>{if(G&&(G.phase==='trib'||G.phase==='return'))fxText(`本局打 ${RS(L)}`,'blue sm');},250);
   setTimeout(showTrib,info.first?1300:1200);
 }
-function trow(f,t,c,l){return`<div class="trow"><svg class="av"><use href="#a-${esc(G.seats[f].a)}"/></svg><span>${esc(nm(f))}</span><span class="ar">${l}</span>${cardHTML(c)}<span class="ar">给</span><svg class="av"><use href="#a-${esc(G.seats[t].a)}"/></svg><span>${esc(nm(t))}</span></div>`;}
+function miniCard(id){const c=C[id];if(c.r>15)return`<b class="mc${c.r===17?' red':''}">${c.r===17?'大王':'小王'}</b>`;return`<b class="mc${c.s===1||c.s===3?' red':''}">${SU[c.s]}${RS(c.r)}</b>`;}
+function trow(f,t,c,l){return`<div class="trow"><svg class="av"><use href="#a-${esc(G.seats[f].a)}"/></svg><span>${esc(nm(f))}</span><span class="ar">${l}</span>${cardHTML(c)}${miniCard(c)}<span class="ar">给</span><svg class="av"><use href="#a-${esc(G.seats[t].a)}"/></svg><span>${esc(nm(t))}</span></div>`;}
 function showTrib(){
   if(!G||(G.phase!=='trib'&&G.phase!=='return'))return;
   const t=G.trib,el=$('trib');
@@ -2065,13 +2087,11 @@ function renderCounter(){
   const rs=[17,16,L,...[14,13,12,11,10,9,8,7,6,5,4,3,2].filter(r=>r!==L)];
   el.innerHTML=rs.map(r=>{const left=(r>15?2:8)-(seen[r]||0);return`<div><span>${r===17?'大':r===16?'小':RS(r)}</span><b class="${left?'':'z'}">${left}</b></div>`;}).join('');
 }
-const BPOS=[{left:'24px',bottom:'312px',c:'bl'},{right:'50px',bottom:'528px',c:'br'},{left:'calc(50% + 150px)',top:'62px',c:'l'},{left:'50px',bottom:'528px',c:'bl'}];
 function bubble(s,html,st){
   const old=$('bub'+s);if(old)old.remove();
-  const b=document.createElement('div'),p=BPOS[s];b.id='bub'+s;b.className='bub '+p.c+(st?' st':'');
-  for(const k of['left','right','top','bottom'])if(p[k])b.style[k]=p[k];
+  const b=document.createElement('div');b.id='bub'+s;b.className='bub'+(st?' st':'');
   if(st)b.innerHTML=`<svg><use href="#e-${html}"/></svg>`;else b.textContent=html;
-  $('scr-game').appendChild(b);setTimeout(()=>b.remove(),st?2400:2900);
+  b.style.left='-999px';b.style.top='0';$('scr-game').appendChild(b);placeBubble(b);setTimeout(()=>b.remove(),st?2400:2900);
 }
 
 /* ===== 事件 ===== */
@@ -2134,6 +2154,85 @@ function start(data){
 }
 if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({pid:ME?ME.id:null,g:G}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+
+/* ===== 防重叠布局：出牌区、聊天气泡自动避开头像、按钮、手牌和彼此 ===== */
+function sRect(el){if(!el)return null;const r=el.getBoundingClientRect();if(r.width<1&&r.height<1)return null;const s=$('stage').getBoundingClientRect(),cx=s.left+s.width/2,cy=s.top+s.height/2;
+  const a=toStage(r.left-cx,r.top-cy),b=toStage(r.right-cx,r.bottom-cy);return{l:SW/2+Math.min(a[0],b[0]),t:SH/2+Math.min(a[1],b[1]),r:SW/2+Math.max(a[0],b[0]),b:SH/2+Math.max(a[1],b[1])};}
+function uni(a,b){return !a?b:!b?a:{l:Math.min(a.l,b.l),t:Math.min(a.t,b.t),r:Math.max(a.r,b.r),b:Math.max(a.b,b.b)};}
+function uRect(el){if(!el||el.classList.contains('hide'))return null;let u=sRect(el);for(const c of el.querySelectorAll('*'))if(!c.closest('.hide')&&getComputedStyle(c).visibility!=='hidden')u=uni(u,sRect(c));return u;}
+function ovl(a,b,m=0){return Math.max(0,Math.min(a.r,b.r)-Math.max(a.l,b.l)+m)*Math.max(0,Math.min(a.b,b.b)-Math.max(a.t,b.t)+m);}
+const PA_TT=s=>{const t=$('p'+s).querySelector('.tt');return t?-t.offsetTop:0;};
+var fitQ=0;function qFit(){if(!fitQ)fitQ=requestAnimationFrame(()=>{fitQ=0;try{fitTable();}catch(e){console.error("fitTable",e&&e.message)}});}
+function tableObstacles(ex){
+  const vis=e=>e&&!e.classList.contains('hide')&&!e.closest('.hide');const obs=[];
+  for(const id of['s0','s1','s2','s3'])obs.push(uRect($(id)));
+  for(const id of['lvbox','acts','dblbar','clock','tools','selinfo','cnter','trib','stk','bMenu','rinfo','tScore','bCnt','bSet2','bSnd','bFS2'])if(id!==ex&&vis($(id)))obs.push(sRect($(id)));
+  let h=null;for(const c of document.querySelectorAll('#hand .card'))h=uni(h,sRect(c));obs.push(h);
+  return obs.filter(Boolean);
+}
+function fitTable(){
+  if(!$('scr-game').classList.contains('on'))return;
+  const m=$('stage').classList.contains('m'),G2=8,av=i=>sRect($('s'+i).querySelector('.av'));
+  const s1=uRect($('s1')),s3=uRect($('s3')),a2=av(2),s2=uRect($('s2'));
+  const P=[0,1,2,3].map(s=>$('p'+s));
+  // 锚点：左右两家的牌紧贴头像内侧，对家的牌在头像下方（手机在右侧）
+  if(s3)P[3].style.left=Math.round(s3.r+14)+'px';
+  if(s1)P[1].style.right=Math.round(SW-s1.l+14)+'px';
+  if(s2&&a2){if(m){P[2].style.left=Math.round(s2.r+16)+'px';P[2].style.top=Math.round(a2.t+PA_TT(2))+'px';}else P[2].style.top=Math.round(s2.b+8+PA_TT(2))+'px';}
+  // 顶栏：级牌框若碰到金币或左侧信息，就居中到两者之间，还不够就缩小
+  const lv=$('lvbox');lv.style.left=lv.style.transform=lv.style.transformOrigin='';
+  {const r=sRect(lv),sc=sRect($('tScore')),ri=$('rinfo'),ln=(ri.offsetWidth&&getComputedStyle(ri).display!=='none')?sRect(ri):sRect($('bMenu'));
+   if(r&&sc&&ln&&(ovl(r,sc,10)>0||ovl(r,ln,10)>0)){const w=lv.offsetWidth,a=sc.l-10-(ln.r+10),k=Math.max(.6,Math.min(1,a/w));
+     lv.style.transformOrigin='0 0';lv.style.transform=`scale(${k.toFixed(3)})`;lv.style.left=Math.round(ln.r+10+(a-w*k)/2)+'px';}}
+  // 出牌按钮、闹钟、加倍条不能压到手牌（手牌区顶部预留了抬起选中牌的高度）
+  const sh=['acts','dblbar','clock'].map($);for(const e of sh)e.style.marginTop='';
+  const hd=sRect($('hand'));if(hd){let lo=-1e9;for(const e of sh)if(!e.classList.contains('hide')){const r=sRect(e);if(r)lo=Math.max(lo,r.b);}
+    const ay=Math.min(0,Math.round(hd.t+HC.pad-4-lo));if(ay<0)for(const e of sh)e.style.marginTop=ay+'px';}
+  // 进贡面板：放在对家头像和手牌之间、左右两家之间，放不下就整体缩小
+  const tb=$('trib');if(!tb.classList.contains('hide')&&s2&&s1&&s3&&hd){tb.style.transform='none';tb.style.left='0px';tb.style.top='0px';
+    let ct=1e9;for(const c of document.querySelectorAll('#hand .card')){const r=sRect(c);if(r)ct=Math.min(ct,r.t+(c.classList.contains('sel')?HC.lift:0));}
+    const w=tb.offsetWidth,h=tb.offsetHeight,L=s3.r+10,R=s1.l-10,T=s2.b+8,Bt=Math.max(hd.t+HC.pad,ct-HC.lift)-8;
+    const k=Math.max(.5,Math.min(1,(R-L)/w,(Bt-T)/h));tb.style.left=Math.round((L+R)/2-w*k/2)+'px';tb.style.top=Math.round(T)+'px';tb.style.transform=`scale(${k.toFixed(3)})`;}
+  const obs=tableObstacles('selinfo'),placed=[],B={l:4+SAFE.l,t:0,r:SW-4-SAFE.r,b:SH};
+  const bad=r=>r.l<B.l||r.r>B.r||r.t<B.t||r.b>B.b||obs.some(o=>ovl(r,o,G2)>0)||placed.some(o=>ovl(r,o,G2)>0);
+  for(const s of[0,2,3,1]){const el=P[s];el.style.setProperty('--k',1);el.style.marginTop='';if(!el.children.length)continue;
+    let n=sRect(el);if(!n)continue;const t=el.querySelector('.tt');if(t)n=uni(n,sRect(t));
+    const ox=s===1?n.r:s===3||(s===2&&m)?n.l:(n.l+n.r)/2,oy=n.t+(t?PA_TT(s):0);   // 缩放原点
+    const at=(k,dy)=>({l:ox+(n.l-ox)*k,r:ox+(n.r-ox)*k,t:oy+(n.t-oy)*k+dy,b:oy+(n.b-oy)*k+dy});
+    const DY=s===1||s===3?[0,20,40,60,80,100,-20,-40]:[0];let k=1,dy=0;
+    find:for(;k>.4;k=+(k-.04).toFixed(2))for(const d of DY)if(!bad(at(k,d))){dy=d;break find;}
+    if(k<=.4){let lo=1e18;for(const d of DY){const r=at(.4,d);let o=0;for(const q of obs.concat(placed))o+=ovl(r,q,G2);if(o<lo){lo=o;dy=d;}}k=.4;}
+    el.style.setProperty('--k',k);if(dy)el.style.marginTop=dy+'px';placed.push(at(k,dy));}
+  // 选牌提示：在出牌按钮旁边找空位
+  const si=$('selinfo');if(!si.classList.contains('hide')){const ac=sRect($('acts')),ck=sRect($('clock'));
+    const w=si.offsetWidth,h=si.offsetHeight,others=tableObstacles('selinfo').concat(placed),cands=[];
+    if(ac){const cy=(ac.t+ac.b)/2-h/2;cands.push([ac.r+14,cy],[(ac.l+ac.r)/2-w/2,ac.t-h-8],[(ck||ac).l-14-w,cy],[(ac.l+ac.r)/2-w/2,ac.b+6]);}
+    let best=null;for(const[x,y]of cands){const r={l:x,t:y,r:x+w,b:y+h};let c=(r.l<B.l||r.r>B.r)?1e9:0;for(const o of others)c+=ovl(r,o,4);if(!best||c<best.c)best={x,y,c};if(!c)break;}
+    if(best){si.style.left=Math.round(best.x)+'px';si.style.top=Math.round(best.y)+'px';}}
+  const tl=$('scr-game').querySelector('.tlogo');tl.classList.toggle('hide',P.some(p=>p.children.length)||!tb.classList.contains('hide')||!!document.querySelector('.bub')||!$('acts').classList.contains('hide')||!$('dblbar').classList.contains('hide'));
+  const ob2=tableObstacles();for(const b of document.querySelectorAll('.bub'))placeBubble(b,ob2,placed);
+}
+function placeBubble(b,obs,placed){
+  const s=+b.id.slice(3),seat=uRect($('s'+s));if(!seat)return;
+  if(!obs){obs=tableObstacles();placed=[0,1,2,3].map(i=>uRect($('p'+i))).filter(Boolean);}
+  const w=b.offsetWidth,h=b.offsetHeight,others=[...document.querySelectorAll('.bub')].filter(x=>x!==b&&x.dataset.ok).map(sRect).filter(Boolean);
+  const A=sRect($('s'+s).querySelector('.av'))||seat,ax=(A.l+A.r)/2,ay=(A.t+A.b)/2,all=obs.concat(placed,others);
+  const lim={l:4+SAFE.l,t:4,r:SW-4-SAFE.r,b:SH-4-SAFE.b};let best=null;
+  // 在整张桌面上找离头像最近、且不压任何东西的位置
+  for(let y=lim.t;y+h<=lim.b;y+=10)for(let x=lim.l;x+w<=lim.r;x+=10){const r={l:x,t:y,r:x+w,b:y+h};
+    let o=0;for(const q of all){o+=ovl(r,q,6);if(o>0&&best&&best.o===0){o=1e9;break;}}
+    const dx=Math.max(r.l-ax,0,ax-r.r),dyy=Math.max(r.t-ay,0,ay-r.b),cost=(o>0?1e6+o*100:0)+Math.hypot(dx,dyy);
+    if(!best||cost<best.cost)best={x,y,o,cost};}
+if(!best)return;
+  const r={l:best.x,t:best.y,r:best.x+w,b:best.y+h};
+  const c=r.b<=A.t+8?(r.l+w/2<ax?'br':'bl'):r.t>=A.b-8?(r.l+w/2<ax?'tr':'t'):r.r<=ax?'r':'l';
+  b.style.left=Math.round(best.x)+'px';b.style.top=Math.round(best.y)+'px';b.style.right=b.style.bottom='';
+  b.className=b.className.replace(/\b(bl|br|l|r|t|tr)\b/g,'').trim()+' '+c;b.dataset.ok=1;
+}
+new MutationObserver(qFit).observe($('scr-game'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+
+/* 大厅兜底：继续上局条和战绩条若仍相碰，就把战绩条收起 */
+function fitLobby(){const st=$('stats');st.style.visibility='';const a=sRect($('resume')),b=sRect(st);if(a&&b&&ovl(a,b,8)>0)st.style.visibility='hidden';}
 
 }
 </script>
