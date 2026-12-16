@@ -1249,8 +1249,21 @@ document.addEventListener('visibilitychange',()=>{const c=AUD.ctx;if(!c)return;i
 
 /* ===== 屏幕与适配 ===== */
 let SW=1280;
+/* iPhone 主屏幕模式下，浏览器报告的高度会少算顶部状态栏，导致底部空一条；这里改用整块屏幕的尺寸 */
+function viewSize(){
+  let vw=innerWidth,vh=innerHeight;
+  try{
+    if(navigator.standalone&&screen.width&&screen.height){
+      const por=vh>vw,sw=por?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height),sh=por?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+      if(Math.abs(sw-vw)<=80&&sh>=vh&&sh-vh<=80){vw=sw;vh=sh;}
+    }
+  }catch(e){}
+  return [vw,vh];
+}
 function fitStage(){
-  const vw=innerWidth,vh=innerHeight,por=vh>vw;
+  const [vw,vh]=viewSize(),por=vh>vw;
+  for(const el of[document.documentElement,document.body])el.style.height=vh+'px';
+  const st0=$('stage');st0.style.left=vw/2+'px';st0.style.top=vh/2+'px';
   const w=por?vh:vw,h=por?vw:vh;
   SW=Math.max(1080,Math.min(1560,Math.round(720*w/h)));
   const s=Math.min(w/SW,h/720),st=$('stage');STG={s,rot:por};
