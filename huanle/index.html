@@ -382,6 +382,22 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 #stage.m .box .field{margin:7px 0}
 #stage.m .avs{grid-template-columns:repeat(8,58px);gap:12px;justify-content:center}
 #stage.m .box .row{margin-top:10px}
+
+/* 手机：结局弹窗压缩高度，不用滚动就能看到按钮 */
+#stage.m .box.result{padding:14px 22px 16px}
+#stage.m .box.result .rface{width:64px !important;height:64px !important}
+#stage.m .box.result .rtop h2{font-size:26px;margin-bottom:2px}
+#stage.m .box.result .rtop p{margin:2px 0}
+#stage.m .res{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 2px}
+#stage.m .rr{padding:4px 12px;gap:8px;font-size:18px}
+#stage.m .rr .av{width:40px;height:40px}
+#stage.m .rr .pos{width:auto;font-size:19px}
+#stage.m .rr .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.m .box.result .pts{display:inline-block;vertical-align:middle;margin:6px 22px 0 0;font-size:34px}
+#stage.m .box.result .row{display:inline-flex;vertical-align:middle;margin-top:6px}
+
+/* 手机：弹窗内容多时可以滚动，但底部按钮固定可见 */
+#stage.m .box>.row:last-child{position:sticky;bottom:-20px;margin:8px -24px -20px;padding:10px 24px 16px;background:linear-gradient(rgba(255,253,245,0),#fffdf5 26%);z-index:3}
 </style>
 </head>
 <body>
