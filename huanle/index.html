@@ -860,7 +860,7 @@ function aiReturn(hand){
    生成多种可能的局面；每个候选出法都在同一批局面里打到底，比较本队平均升级数。
    只有比常规打法好得明显（超出统计误差）才改用推演的出法。
    浏览器里分成很多小段计算，每段约 10 毫秒，不卡界面。 */
-var MC_GATE=10,MC_Z=1.5,MC_MS=1500,MC_MAXR=120;
+var MC_GATE=10,MC_Z=1.5,MC_MS=2800,MC_MAXR=320;
 function cloneG(G){return{diff:G.diff,lv:G.lv.slice(),decl:G.decl,hands:G.hands.map(h=>h.slice()),turn:G.turn,last:G.last?{seat:G.last.seat,c:G.last.c}:null,passes:G.passes,table:[null,null,null,null],finished:G.finished.slice(),played:[],phase:'play',newTrick:G.newTrick,myBombs:0};}
 function teamValue(order,team){
   const o=order.slice();for(let d=1;d<=4;d++){const x=(o[o.length-1]+d)%4;if(!o.includes(x))o.push(x);}
@@ -1580,6 +1580,8 @@ function fitStage(){
   for(const k of'lrtb')st.style.setProperty('--s'+k,SAFE[k]+'px');
   st.style.setProperty('--hh',HC.h+'px');
   document.documentElement.classList.toggle('por',por);
+  /* iPhone 主屏幕 App 无法锁定横屏：竖着拿时画面会自己转过来，但系统手势仍按竖屏走。提示一次打开转屏 */
+  if(por&&isStandalone()&&/iP(hone|od)/.test(navigator.userAgent)&&!localStorage.getItem('gd_rottip')){localStorage.setItem('gd_rottip','1');setTimeout(()=>toast('建议关闭“竖排方向锁定”再横过来拿，系统手势会更顺手',4500),1200);}
   const k=[vw,vh,SW,SH,SAFE.l,SAFE.r,SAFE.t,SAFE.b].join();if(k===fitKey)return;fitKey=k;
   fxResize();
   if(G&&$('scr-game').classList.contains('on')){handKey='';renderHand();}
@@ -1592,6 +1594,8 @@ window.__canReload=()=>!$('scr-game').classList.contains('on');
 function show(n){
   if(n!=='game'&&window.__swPending&&window.__swPending()){location.reload();return;}
   for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id==='scr-'+n);
+  /* 系统状态栏/安全区按主题色着色：跟当前画面边缘同色，免得像一条阴影 */
+  {const c=n==='game'?'#0f5c3e':'#5cc3ff';for(const m of document.querySelectorAll('meta[name=theme-color]'))m.content=c;document.documentElement.style.background=document.body.style.background=c;}
   musicPlay(n==='game'?'table':'lobby');
   try{vbNeed(n==='game'&&G&&ME?[0,1,2,3].map(persOf):ME?[ME.pers]:[]);}catch(e){}
 }
@@ -1747,7 +1751,7 @@ function rulesHTML(){return`<h2>掼蛋玩法</h2><div class="rules">
 <h3>出牌</h3><ul><li>跟牌要出同牌型且更大的牌，或者用炸弹，也可以不出。</li><li>其余玩家都不要时，最后出牌的人重新出；如果他已出完，由队友“接风”。</li></ul>
 <h3>升级与过 A</h3><ul><li>头游 + 二游（双上）升 3 级；头游 + 三游升 2 级；头游 + 末游升 1 级。下一局打赢家队伍的级数。</li><li>打到 A 后，要在自己坐庄的 A 局拿到头游且队友不是末游，才算赢下整盘；连续 3 次没过 A 退回 2。</li></ul>
 <h3>进贡</h3><ul><li>上局末游把最大的一张牌（逢人配除外）进贡给头游，头游还一张 10 及以下的牌；双下时两人都要进贡。</li><li>进贡方手里有两张大王可以“抗贡”。进贡的人先出牌。</li><li>可以在设置里选“不进贡”：每局直接开打，由上局头游先出牌。</li></ul>
-<h3>加倍</h3><ul><li>理完牌、出牌前，四人各选：不加倍、加倍 ×2、超级加倍 ×4，8 秒内不选算不加倍。</li><li>你的本局倍数 = 你选的倍数 × 对手两人中较高的倍数，赢输积分都乘这个倍数。可在设置里关闭。</li></ul><h3>积分</h3><ul><li>赢一局 +10 × 升级数（自己头游再 +5），输一局 −5 × 对方升级数；过 A 赢下整盘 +100。</li><li>新手场 ×1，普通场 ×1.5，高手场 ×2。每日签到也能领积分。</li></ul>
+<h3>加倍</h3><ul><li>理完牌、出牌前，四人各选：不加倍、加倍 ×2、超级加倍 ×4，30 秒内不选算不加倍。</li><li>你的本局倍数 = 你选的倍数 × 对手两人中较高的倍数，赢输积分都乘这个倍数。可在设置里关闭。</li></ul><h3>积分</h3><ul><li>赢一局 +10 × 升级数（自己头游再 +5），输一局 −5 × 对方升级数；过 A 赢下整盘 +100。</li><li>新手场 ×1，普通场 ×1.5，高手场 ×2。每日签到也能领积分。</li></ul>
 <h3>操作</h3><ul><li>点击或在手牌上左右滑动来选牌，点牌桌空白处取消选择。</li><li>“提示”循环推荐出法；“理牌”按牌型分组；“托管”让 AI 代打；左上角记牌器显示还没出现的牌。</li><li>键盘：回车出牌，空格不出，H 提示。</li></ul>
 </div><div class="row"><button class="btn green" id="rOk">知道了</button></div>`;}
 function rules(after){modal(rulesHTML());$('rOk').onclick=()=>{closeModal();after&&after();};}
@@ -1846,7 +1850,7 @@ function startDouble(){
   if(G.dbl[0]){if(G.dbl.every(x=>x))setTimeout(finishDouble,400);return;}
   if(trust){dblT.push(setTimeout(()=>setDouble(0,aiDouble(0)),900));return;}
   $('dblbar').classList.remove('hide');
-  let n=8;showClock(n);
+  let n=30;showClock(n);
   dblClk=setInterval(()=>{if(paused)return;n--;showClock(n);if(n<=3&&n>0)SFX.tick();if(n<=0){clearInterval(dblClk);setDouble(0,1);}},1000);
 }
 function startPlay(){
