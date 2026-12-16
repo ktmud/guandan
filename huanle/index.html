@@ -1881,6 +1881,7 @@ function startClock(n){
 }
 function stopClock(){clearInterval(clk);clk=null;$('clock').classList.add('hide');}
 function showClock(n){const el=$('clock');$('clockN').textContent=n;el.classList.toggle('hurry',n<=5);el.classList.remove('hide');}
+let chatT=0;const chatOK=()=>Date.now()-chatT>20000;
 function bubbleSay(s,t,voice){if(!t)return;bubble(s,t);if(voice&&DB.set.voice===2)speak(s,t);}
 function doMove(seat,c){
   if(!G||G.phase!=='play'||G.turn!==seat)return;
@@ -1895,23 +1896,26 @@ function doMove(seat,c){
     flyIn(seat,src);comboFX(seat,c);
     const bomb=isBomb(c),n=G.hands[seat].length,opp=!!prev&&prev.seat%2!==seat%2;
     if(bomb&&seat===0)ME.st.bomb++;
+    /* 闲话要少：报牌每次都说，台词偶尔才说，且两句台词之间至少隔 20 秒（出完牌那句除外） */
     let kind=null;
-    if(ev.fin)kind='fin';
-    else if(bomb&&Math.random()<.75)kind='bomb';
-    else if(n<=10&&!G.warned[seat])kind='few';
-    else if(opp&&Math.random()<.15)kind='beat';
-    else if(!prev&&Math.random()<.07)kind='play';
+    if(ev.fin&&Math.random()<.6)kind='fin';
+    else if(!ev.fin&&chatOK()){
+      if(bomb&&Math.random()<.25)kind='bomb';
+      else if(n<=10&&!G.warned[seat]&&Math.random()<.3)kind='few';
+      else if(opp&&Math.random()<.04)kind='beat';
+      else if(!prev&&Math.random()<.02)kind='play';}
+    if(kind&&kind!=='fin')chatT=Date.now();
     if(n<=10)G.warned[seat]=1;
     const line=kind?pickLine(persOf(seat),kind,n):'',name=comboVoice(c);
     if(line)bubble(seat,line);
     const sd=speak(seat,DB.set.voice===2&&line?[name,line]:[name])*1000;
     if(line&&DB.set.voice===2)extra+=Math.max(line.length*120,sd-700);
-    if(bomb&&opp&&Math.random()<.55){const v=prev.seat,d=Math.max(900+extra,sd+150);setTimeout(()=>{if(G)bubbleSay(v,pickLine(persOf(v),'bombed'),1);},d);extra+=1400;}
-    else if((bomb||ev.fin===1)&&seat&&Math.random()<.45){const m=seat^2,d=Math.max(900+extra,sd+150);setTimeout(()=>{if(G)bubbleSay(m,pickLine(persOf(m),'mate'),1);},d);extra+=1200;}
+    if(bomb&&opp&&!line&&chatOK()&&Math.random()<.2){chatT=Date.now();const v=prev.seat,d=Math.max(900+extra,sd+150);setTimeout(()=>{if(G)bubbleSay(v,pickLine(persOf(v),'bombed'),1);},d);extra+=1400;}
+    else if((bomb||ev.fin===1)&&seat&&!line&&chatOK()&&Math.random()<.15){chatT=Date.now();const m=seat^2,d=Math.max(900+extra,sd+150);setTimeout(()=>{if(G)bubbleSay(m,pickLine(persOf(m),'mate'),1);},d);extra+=1200;}
     if(ev.fin){const pos=ev.fin;setTimeout(()=>{if(!G)return;fxText(`${seat===0?'我':nm(seat)} ${POSN[pos-1]}！`,'gold');finFX(seat,pos);},bomb?1000:300);extra+=500;}
   }else{
     SFX.pass();speak(seat,PASSW[Math.random()*PASSW.length|0]);
-    if(seat&&Math.random()<.1)bubble(seat,pickLine(persOf(seat),'pass'));
+    if(seat&&chatOK()&&Math.random()<.03){chatT=Date.now();bubble(seat,pickLine(persOf(seat),'pass'));}
   }
   musicIntensity(G.hands.some((h,i)=>h.length&&h.length<=6&&!G.finished.includes(i)));
   if(ev.over){setTimeout(endRound,1200+extra);return;}
@@ -2134,7 +2138,7 @@ function bind(){
   $('stk').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;$('stk').classList.add('hide');SFX.pop();
     if(b.dataset.e)bubble(0,b.dataset.e,1);else bubbleSay(0,PHRASES[+b.dataset.p],1);
-    if(Math.random()<.6){const s=1+(Math.random()*3|0);setTimeout(()=>{if(!G)return;if(Math.random()<.5)bubble(s,EGGS[Math.random()*4|0][0],1);else bubbleSay(s,pickLine(persOf(s),s===2?'mate':'beat'),1);},1100);}
+    if(Math.random()<.3){const s=1+(Math.random()*3|0);setTimeout(()=>{if(!G)return;if(Math.random()<.5)bubble(s,EGGS[Math.random()*4|0][0],1);else bubbleSay(s,pickLine(persOf(s),s===2?'mate':'beat'),1);},1100);}
   };
   $('scr-game').addEventListener('pointerdown',e=>{if(e.target===$('scr-game')||e.target===$('hand')||e.target.classList.contains('tlogo')){if(sel.size){sel.clear();renderHand();}$('stk').classList.add('hide');}});
   const hand=$('hand');let drag=null;
