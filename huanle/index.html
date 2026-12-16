@@ -526,7 +526,7 @@ function genPlays(hand,t){
   return res;
 }
 
-/* 手牌拆分：返回 {gs:组合数组, cost:越低越好} */
+/* 旧版手牌拆分：只在新手场给对手用，让新手场更轻松 */
 function srch(cnt,w,memo){
   const key=cnt.join('')+w;let m=memo.get(key);if(m)return m;
   let r=2;while(r<=14&&!cnt[r])r++;
@@ -544,7 +544,7 @@ function srch(cnt,w,memo){
   }
   memo.set(key,best);return best;
 }
-function plan(hand){
+function planOld(hand){
   const{b,W}=bk(hand);const B={};for(const r in b)B[r]=b[r].slice();
   const gs=[];let cost=0;
   const s=(B[16]||[]).length,bb=(B[17]||[]).length;
@@ -565,6 +565,99 @@ function plan(hand){
   }
   return{gs:gs.map(g=>pick(g,null)).filter(Boolean),cost};
 }
+let PLAN_OLD=false;
+/* 手牌拆分（新）：找出“出完所需手数”最少、控场牌最多的组合
+   返回 {gs:组合数组, cost:越低越好}，接口与旧版相同 */
+function grpCost(type,v,n,a){
+  if(type==='bomb')return -(1.4+0.35*(n-4))-(v>=15?0.2:0);
+  if(type==='sf')return -1.3;
+  if(type==='seq')return 1+(10-a)*0.015;
+  if(v>=16)return type==='single'?0.35-(v-16)*0.15:0.15;   // 大小王
+  if(v===15)return type==='single'?0.55:0.5;                // 级牌
+  if(type==='single')return 1+(14-v)*0.04;
+  return 1+(14-v)*0.025;                                    // 对子、三张
+}
+function srch2(cnt,w,memo){
+  const key=cnt.join(',')+'|'+w;let m=memo.get(key);if(m)return m;
+  let r=2;while(r<=14&&!cnt[r])r++;
+  if(r>14){
+    // 剩下的逢人配：单张或一对，按级牌算
+    m=w===0?{c:0,g:[],tp:[0,0]}:{c:w===1?0.5:w===2?0.45:-1,g:[{t:'w',k:w}],tp:[0,0]};
+    memo.set(key,m);return m;
+  }
+  let best=null;
+  const v=rv(r),k=cnt[r];
+  const opt=(x,c,nc,nw,dt,dp)=>{const s=srch2(nc,nw,memo);
+    const tp=[s.tp[0]+dt,s.tp[1]+dp];
+    // 三带二：每多配成一组三带二少一手
+    const t=c+s.c-0.9*(Math.min(tp[0],tp[1])-Math.min(s.tp[0],s.tp[1]));
+    if(!best||t<best.c-1e-9)best={c:t,g:[x,...s.g],tp};};
+  // 同点数整组（可配逢人配）
+  for(let j=0;j<=Math.min(w,4-Math.min(k,3)+ (k>=4?1:0));j++){
+    const n=k+j;const nc=cnt.slice();nc[r]=0;
+    const type=n===1?'single':n===2?'pair':n===3?'triple':'bomb';
+    if(j>0&&n<2)continue;
+    const c=grpCost(type,v,n)+j*0.2;
+    opt({t:'same',r,k,j},c,nc,w-j,n===3?1:0,n===2&&v<15?1:0);
+  }
+  // 炸弹可以留一部分：k≥5 时拆出一张单独处理不划算，交给顺子分支处理
+  for(const[len,kk,amax]of[[5,1,10],[3,2,12],[2,3,13]]){
+    for(const a of(r===2&&cnt[14]?[1,2]:[r])){if(a>amax)continue;
+      const nc=cnt.slice();let need=0;
+      for(let p=a;p<a+len;p++){const rr=p2r(p),h=Math.min(nc[rr],kk);need+=kk-h;nc[rr]-=h;}
+      if(need>w||need>=len*kk-1)continue;
+      opt({t:'seq',a,len,k:kk,need},grpCost('seq',0,len*kk,a)+need*0.3,nc,w-need,0,0);
+    }
+  }
+  memo.set(key,best);return best;
+}
+function sfOptions(hand){
+  const{b,W}=bk(hand),out=[];
+  for(let s=0;s<4;s++)for(let a=1;a<=10;a++){
+    const ids=[];let need=0;
+    for(let p=a;p<a+5;p++){const c=(b[p2r(p)]||[]).find(i=>C[i].s===s);if(c!==undefined)ids.push(c);else need++;}
+    if(need<=W.length&&need<=2)out.push({ids,need});
+  }
+  return out;
+}
+function planCore(hand,sfs){
+  const{b,W}=bk(hand);const B={};for(const r in b)B[r]=b[r].slice();
+  const gs=[];let cost=0;
+  const s=(B[16]||[]).length,bb=(B[17]||[]).length;
+  if(s===2&&bb===2){gs.push([...B[16],...B[17]]);cost+=grpCost('bomb',0,4)-1.5;}
+  else for(const r of[16,17]){const n=B[r]||[];if(n.length){gs.push(n.slice());cost+=grpCost(n.length===2?'pair':'single',r,n.length);}}
+  const cnt=Array(15).fill(0);for(let r=2;r<=14;r++)cnt[r]=(B[r]||[]).length;
+  const res=srch2(cnt,W.length,new Map());
+  let wi=0;
+  for(const x of res.g){
+    if(x.t==='w'){gs.push(W.slice(wi,wi+x.k));wi+=x.k;}
+    else if(x.t==='same'){gs.push(B[x.r].splice(0,x.k).concat(W.slice(wi,wi+x.j)));wi+=x.j;}
+    else{const ids=[];for(let p=x.a;p<x.a+x.len;p++){const n=B[p2r(p)]||[];const m=Math.min(n.length,x.k);ids.push(...n.splice(0,m));for(let j=m;j<x.k;j++)ids.push(W[wi++]);}gs.push(ids);}
+  }
+  return{gs,cost:cost+res.c};
+}
+function plan(hand){
+  if(PLAN_OLD)return planOld(hand);
+  let best=planCore(hand),bestSf=[];
+  // 试着先拿出同花顺（最多两组），看整手牌是否更好打
+  const opts=sfOptions(hand);
+  if(opts.length){
+    const W=hand.filter(wild);
+    const tryIt=(list)=>{
+      const used=new Set();let wu=0;const groups=[];
+      for(const o of list){if(o.ids.some(i=>used.has(i)))return;o.ids.forEach(i=>used.add(i));
+        const g=o.ids.concat(W.slice(wu,wu+o.need));wu+=o.need;if(wu>W.length)return;groups.push(g);}
+      W.slice(0,wu).forEach(i=>used.add(i));
+      const rest=hand.filter(i=>!used.has(i));
+      const r=planCore(rest);const c=r.cost+list.length*grpCost('sf')+ list.reduce((x,o)=>x+o.need*0.2,0);
+      if(c<best.cost-1e-9){best={gs:r.gs,cost:c};bestSf=groups;}
+    };
+    for(let i=0;i<opts.length;i++){tryIt([opts[i]]);for(let j=i+1;j<opts.length;j++)tryIt([opts[i],opts[j]]);}
+  }
+  const gs=bestSf.concat(best.gs).map(g=>pick(g,null)).filter(Boolean);
+  return{gs,cost:best.cost};
+}
+
 function sortHand(h){return h.slice().sort((a,b)=>val(b)-val(a)||(wild(b)-wild(a))||C[a].s-C[b].s||a-b);}
 
 /* ===== 对局流程 ===== */
@@ -689,7 +782,7 @@ function aiFollow(G,seat){
   if(!use&&d===2&&isBomb(t)&&left<=3)use=true;
   return use?b:null;
 }
-function aiMove(G,seat){return G.last?aiFollow(G,seat):aiLead(G,seat);}
+function aiMove(G,seat){PLAN_OLD=G.diff===0&&seat%2===1;try{return G.last?aiFollow(G,seat):aiLead(G,seat);}finally{PLAN_OLD=false;}}
 function hintList(G,seat){
   if(G.last)return evalFollow(G,seat).map(e=>e.c);
   const first=aiLead(G,seat),{cands,bombs}=leadOptions(G,seat);
@@ -1832,7 +1925,7 @@ function bind(){
     if(!hint.list.length){toast('没有能大过的牌，只能不出');return;}
     const c=hint.list[hint.i++%hint.list.length];sel=new Set(c.ids);SFX.pick();renderHand();
   };
-  $('bSort').onclick=()=>{SFX.click();sortMode^=1;handKey='';renderHand();renderTools();toast(sortMode?'已按牌型理牌：炸弹在左，顺子连对在右':'已恢复按点数排列',1200);};
+  $('bSort').onclick=()=>{SFX.click();sortMode^=1;handKey='';renderHand();renderTools();toast(sortMode?'已按最优拆法理牌：炸弹、同花顺在左，顺子连对在右':'已恢复按点数排列',1600);};
   $('bTrust').onclick=()=>{SFX.click();trust=!trust;timeouts=0;renderTools();renderSeats();if(G.phase==='play'&&G.turn===0)step();else if(G.phase==='return')showTrib();else renderActs();};
   $('bEmo').onclick=()=>{SFX.click();$('stk').classList.toggle('hide');};
   $('stk').innerHTML=EGGS.map(([k,l])=>`<button data-e="${k}"><svg class="i" style="height:68px"><use href="#e-${k}"/></svg><span>${l}</span></button>`).join('')+PHRASES.map((p,i)=>`<button class="ph" data-p="${i}">${p}</button>`).join('');
