@@ -359,7 +359,7 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 #stage.m #hand .card .cor b{font-size:1.9em}
 #stage.m #hand .card .cor i{font-size:1.55em}
 #stage.m .big{font-size:76px}
-#stage.m .toast{top:170px}
+#stage.m .toast{top:150px}
 /* 大厅 */
 #stage.m .ltop{top:10px;gap:10px}
 #stage.m .lib{width:62px;height:62px;border-radius:16px}
@@ -408,6 +408,14 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
 #stage.m .trow .card{font-size:6.4px}
 #stage.m .trib .hintx{display:inline-block;vertical-align:middle;margin:4px 12px 0 0;font-size:16px}
 #stage.m .trib .btn{vertical-align:middle;margin-top:4px;min-height:40px;font-size:18px;padding:4px 22px}
+
+/* 开局加倍 */
+.dblbar{position:absolute;left:calc(50% + 40px);top:398px;transform:translateX(-50%);display:flex;gap:18px;z-index:7}
+.dblbar .btn{min-width:150px;font-size:22px}
+#stage.m .dblbar{top:214px;gap:14px;left:calc(50% + 40px)}#stage.m .dblbar .btn{min-width:128px;font-size:20px}
+.seat .db{position:absolute;top:-12px;left:-22px;z-index:2;padding:2px 9px;border-radius:10px;font-size:14px;font-weight:800;font-style:normal;white-space:nowrap;color:#fff;background:linear-gradient(#ffb347,#ff7a1a);box-shadow:0 3px 0 #c45a00;transform:rotate(-10deg);animation:rk .3s ease-out both}
+.seat .db.x4{background:linear-gradient(#ff7a8a,#e5384f);box-shadow:0 3px 0 #a81f33}
+.pts .xm{font-size:.6em;margin-left:10px;padding:0 10px;border-radius:999px;background:#ffe3c2;color:#c4400f;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -466,6 +474,7 @@ button:focus-visible,.room:focus-visible,.pl:focus-visible{outline:3px solid #ff
   <div class="seat" id="s2"></div><div class="seat" id="s1"></div><div class="seat" id="s3"></div><div class="seat" id="s0"></div>
   <div class="pa" id="p0"></div><div class="pa" id="p1"></div><div class="pa" id="p2"></div><div class="pa" id="p3"></div>
   <div class="clock hide" id="clock"><svg viewBox="0 0 62 66"><circle cx="13" cy="12" r="9" fill="#ff6b6b"/><circle cx="49" cy="12" r="9" fill="#ff6b6b"/><circle cx="31" cy="36" r="27" fill="#fff" stroke="#ff6b6b" stroke-width="5"/><path d="M14 62l6-8M48 62l-6-8" stroke="#ff6b6b" stroke-width="5" stroke-linecap="round"/></svg><b id="clockN"></b></div>
+  <div class="dblbar hide" id="dblbar"><button class="btn" data-m="2">加倍 ×2</button><button class="btn" data-m="4">超级加倍 ×4</button><button class="btn blue" data-m="1">不加倍</button></div>
   <div class="acts hide" id="acts"><button class="btn blue" id="bPass">不出</button><button class="btn green" id="bHint">提示</button><button class="btn" id="bPlay">出牌</button></div>
   <div class="tools" id="tools">
     <button class="ib" id="bSort"><svg viewBox="0 0 24 24"><path d="M5 4v16M12 4v16M19 4v16M3 20h4M10 20h4M17 20h4"/></svg><span>理牌</span></button>
@@ -687,11 +696,18 @@ function plan(hand){
 function sortHand(h){return h.slice().sort((a,b)=>val(b)-val(a)||(wild(b)-wild(a))||C[a].s-C[b].s||a-b);}
 
 /* ===== 对局流程 ===== */
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+/* 洗牌：优先用加密级随机数（更均匀），取不到再用 Math.random */
+function rnd01(){try{const u=new Uint32Array(1);crypto.getRandomValues(u);return u[0]/4294967296;}catch(e){return Math.random();}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd01()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
 function newMatch(diff,seats){return{diff,seats,lv:[2,2],decl:0,aFail:[0,0],round:0,hands:[[],[],[],[]],turn:0,last:null,passes:0,table:[null,null,null,null],finished:[],played:[],phase:'deal',prev:null,newTrick:false,myBombs:0,res:null,trib:null};}
 function dealRound(G){
   setL(G.lv[G.decl]);
-  const d=shuffle([...Array(108).keys()]);G.hands=[0,1,2,3].map(s=>sortHand(d.slice(s*27,s*27+27)));
+  /* 好牌概率（只影响 0 号座位，也就是玩家自己）：luck=0 较少，1 标准（完全随机），2 较多。
+     较少/较多：洗 3 副牌，挑玩家手牌最难打/最好打的那一副，其余三家照常随机 */
+  const luck=G.luck==null?1:G.luck;let d=shuffle([...Array(108).keys()]);
+  if(luck!==1){let bc=plan(d.slice(0,27)).cost;
+    for(let k=0;k<2;k++){const e=shuffle([...Array(108).keys()]),c=plan(e.slice(0,27)).cost;if(luck===0?c>bc:c<bc){bc=c;d=e;}}}
+  G.hands=[0,1,2,3].map(s=>sortHand(d.slice(s*27,s*27+27)));
   G.finished=[];G.last=null;G.passes=0;G.table=[null,null,null,null];G.played=[];G.newTrick=false;G.myBombs=0;G.round++;G.res=null;
 }
 const nextAct=(G,s)=>{for(let d=1;d<=4;d++){const x=(s+d)%4;if(!G.finished.includes(x))return x;}return s;};
@@ -1372,7 +1388,7 @@ function comboFX(seat,c){
     case'plate':fxText('钢板','metal');fxBurst(pt.x,pt.y,{n:34,col:['#ffffff','#d5e3f2','#9fb6cf'],sp:520,sh:'streak',sz:6,g:0,life:.5});SFX.clank();break;
     case'full':fxText('三带二','pink');fxBurst(pt.x,pt.y,{n:22,col:['#ff9ac1','#ffe1ec','#ffffff'],sh:'star',sp:240,sz:8});SFX.pop();break;
     case'bomb':fxFlash('flash',420);fxBurst(pt.x,pt.y,{n:c.n>=6?90:64,sp:c.n>=6?520:420,col:['#ffd23f','#ff8a1f','#ff4d4d','#fff3a0'],sz:6});fxRing(pt.x,pt.y,'#ffcf3f',{sp:520,w:14});
-      fxText(c.n>=6?CNUM[c.n]+'炸！':'炸弹！','');SFX.bomb();shake();break;
+      fxText(c.n>=6?CNUM[c.n]+'炸！':'炸弹！','');SFX.bomb();if(c.n>=6)shake();break;
     case'sf':fxFlash('flash',420);['#ff5a7a','#ffd23f','#8be36a','#5fd3ff','#c77dff'].forEach((col,i)=>fxRing(pt.x,pt.y,col,{sp:380+i*40,w:9,delay:i*.06,life:.8}));
       fxBurst(pt.x,pt.y,{n:50,col:['#ff5a7a','#ffd23f','#8be36a','#5fd3ff','#c77dff'],sh:'star',sp:380,sz:9});fxText('同花顺！','rain');SFX.bomb();setTimeout(SFX.chime,150);shake();break;
     case'king':fxFlash('dimfx',2200);fxFlash('flash',500);fxText('天王炸！','gold king');fxFireworks(4);setTimeout(()=>fxConfetti(70),300);SFX.king();shake();setTimeout(shake,300);break;
@@ -1415,7 +1431,7 @@ const dayStr=o=>{const d=new Date(Date.now()+(o||0)*864e5);return d.getFullYear(
 
 /* ===== 存档 ===== */
 const KEY='huanle-guandan-v1';
-const SET0={mv:.55,sv:.8,voice:2,timer:20,speed:1,mute:0,trib:1};
+const SET0={mv:.55,sv:.8,voice:2,timer:20,speed:1,mute:0,trib:1,luck:1,dbl:1};
 let DB={players:{},last:null,cnt:false,set:Object.assign({},SET0)};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.players){const old=d.snd;DB=Object.assign(DB,d);DB.set=Object.assign({},SET0,d.set||{});if(old===false&&!d.set)DB.set.mute=1;delete DB.snd;}}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
@@ -1615,6 +1631,8 @@ function settings(after){
     <div class="vnote">${vk==='pack'?'内置配音：8 种性格各有自己的声音，不联网也能播放':vk==='loading'?'内置配音加载中…':vk==='local'?'内置配音没有加载成功，暂时使用本机的中文语音':'配音没有加载成功，暂时只显示文字气泡'}</div>
     <div class="srow"><span>出牌倒计时</span>${seg('timer',[[15,'15 秒'],[20,'20 秒'],[30,'30 秒']])}</div>
     <div class="srow"><span>AI 出牌速度</span>${seg('speed',[[0,'慢'],[1,'中'],[2,'快']])}</div>
+    <div class="srow"><span>好牌概率</span>${seg('luck',[[0,'较少'],[1,'标准'],[2,'较多']])}</div>
+    <div class="srow"><span>开局加倍</span>${seg('dbl',[[1,'开'],[0,'关']])}</div>
     <div class="srow"><span>进贡</span>${seg('trib',[[1,'进贡还贡'],[0,'不进贡']])}</div>
     ${ME?`<div class="srow top"><span>我的性格<br><small>（决定我的配音）</small></span><div><div class="seg pers" id="sPers">${Object.keys(PERS).map(k=>`<button data-p="${k}" class="${ME.pers===k?'on':''}">${PERS[k].n}</button>`).join('')}</div><div class="vnote l" id="sPd">${PERS[ME.pers].d} · 配音：${VDESC[ME.pers]}</div></div></div>`:''}
   </div><div class="row"><button class="btn blue" id="sTest">试听语音</button><button class="btn green" id="sOk">完成</button></div>`,'wide');
@@ -1633,7 +1651,7 @@ function rulesHTML(){return`<h2>掼蛋玩法</h2><div class="rules">
 <h3>出牌</h3><ul><li>跟牌要出同牌型且更大的牌，或者用炸弹，也可以不出。</li><li>其余玩家都不要时，最后出牌的人重新出；如果他已出完，由队友“接风”。</li></ul>
 <h3>升级与过 A</h3><ul><li>头游 + 二游（双上）升 3 级；头游 + 三游升 2 级；头游 + 末游升 1 级。下一局打赢家队伍的级数。</li><li>打到 A 后，要在自己坐庄的 A 局拿到头游且队友不是末游，才算赢下整盘；连续 3 次没过 A 退回 2。</li></ul>
 <h3>进贡</h3><ul><li>上局末游把最大的一张牌（逢人配除外）进贡给头游，头游还一张 10 及以下的牌；双下时两人都要进贡。</li><li>进贡方手里有两张大王可以“抗贡”。进贡的人先出牌。</li><li>可以在设置里选“不进贡”：每局直接开打，由上局头游先出牌。</li></ul>
-<h3>积分</h3><ul><li>赢一局 +10 × 升级数（自己头游再 +5），输一局 −5 × 对方升级数；过 A 赢下整盘 +100。</li><li>新手场 ×1，普通场 ×1.5，高手场 ×2。每日签到也能领积分。</li></ul>
+<h3>加倍</h3><ul><li>理完牌、出牌前，四人各选：不加倍、加倍 ×2、超级加倍 ×4，8 秒内不选算不加倍。</li><li>你的本局倍数 = 你选的倍数 × 对手两人中较高的倍数，赢输积分都乘这个倍数。可在设置里关闭。</li></ul><h3>积分</h3><ul><li>赢一局 +10 × 升级数（自己头游再 +5），输一局 −5 × 对方升级数；过 A 赢下整盘 +100。</li><li>新手场 ×1，普通场 ×1.5，高手场 ×2。每日签到也能领积分。</li></ul>
 <h3>操作</h3><ul><li>点击或在手牌上左右滑动来选牌，点牌桌空白处取消选择。</li><li>“提示”循环推荐出法；“理牌”按牌型分组；“托管”让 AI 代打；左上角记牌器显示还没出现的牌。</li><li>键盘：回车出牌，空格不出，H 提示。</li></ul>
 </div><div class="row"><button class="btn green" id="rOk">知道了</button></div>`;}
 function rules(after){modal(rulesHTML());$('rOk').onclick=()=>{closeModal();after&&after();};}
@@ -1659,7 +1677,7 @@ function startMatch(d){
 }
 function nextRound(){
   closeModal();stopAll();musicIntensity(0);
-  dealRound(G);G.warned=[0,0,0,0];sel.clear();hint=null;timeouts=0;
+  G.luck=DB.set.luck;dealRound(G);G.dbl=[0,0,0,0];G.dblDone=false;G.warned=[0,0,0,0];sel.clear();hint=null;timeouts=0;
   /* 设置里关掉进贡时：不进贡也不还贡，上局头游先出牌 */
   const info=(!DB.set.trib&&G.prev)?{list:[],ret:[],resist:false,none:true,leader:G.prev[0]}:doTribute(G);G.trib=info;
   for(const x of info.ret)if(x.from!==0){x.card=aiReturn(G.hands[x.from]);applyReturn(G,x.from,x.to,x.card);}
@@ -1686,9 +1704,58 @@ function showTrib(){
     if(trust){clearTimeout(tribT);tribT=setTimeout(()=>{if(G&&G.phase==='return'){sel=new Set([aiReturn(G.hands[0])]);$('bRet').disabled=false;$('bRet').click();}},900);}}
   else{$('bGo').onclick=startPlay;clearTimeout(tribT);tribT=setTimeout(startPlay,4200);}
 }
+/* ===== 开局加倍 =====
+   理完牌、出牌前四人各选：不加倍 ×1 / 加倍 ×2 / 超级加倍 ×4。
+   我的本局倍数 = 我选的倍数 × 对手两人中较高的倍数（赢输都乘）。 */
+const DBLW={1:'不加倍',2:'加倍',4:'超级加倍'};
+/* AI 的胆量：按性格调整（正数更敢加倍） */
+const DBL_AGGR={rexue:1.2,hao:1,aoj:.6,hua:.3,jiao:.2,keai:0,leng:-.4,foxi:-.9};
+function myMult(){if(!G||!G.dbl)return 1;const m=x=>x||1;return m(G.dbl[0])*Math.max(m(G.dbl[1]),m(G.dbl[3]));}
+/* AI 像真人一样决定：看手牌好不好打（拆完需要几手、炸弹多少），再看性格和别人已经亮出的选择 */
+function aiDouble(s){
+  const P=plan(G.hands[s]),bombs=P.gs.filter(isBomb).length;
+  let eff=P.cost-0.15*bombs-(DBL_AGGR[persOf(s)]||0)+(Math.random()-.5)*1.4;
+  const mate=G.dbl[(s+2)%4],opp=Math.max(G.dbl[(s+1)%4]||0,G.dbl[(s+3)%4]||0);
+  if(mate>=2)eff-=.3;if(opp===4)eff+=.8;else if(opp===2)eff+=.3;
+  if(G.trib&&G.trib.leader===s)eff-=.3;            // 先出牌的一方稍占优势
+  return eff<=1.2?4:eff<=3.8?2:1;
+}
+let dblT=[],dblClk=null;
+function dblBadges(){
+  for(let s=0;s<4;s++){const el=$('s'+s);if(!el)continue;let b=el.querySelector('.db');
+    const v=G&&G.dbl?G.dbl[s]:0;
+    if(!v||v===1){if(b)b.remove();continue;}
+    if(!b){b=document.createElement('i');el.appendChild(b);}
+    b.className='db x'+v;b.textContent=v===4?'超级加倍':'加倍';}
+}
+function setDouble(s,m){
+  if(!G||G.phase!=='dbl'||G.dbl[s])return;
+  G.dbl[s]=m;dblBadges();saveG();
+  if(s===0){$('dblbar').classList.add('hide');clearInterval(dblClk);$('clock').classList.add('hide');}
+  if(m>1){SFX.coin();bubble(s,m===4?'超级加倍！':'加倍！');}else if(s!==0)bubble(s,'不加倍');
+  if(G.dbl.every(x=>x))setTimeout(finishDouble,900);
+}
+function finishDouble(){
+  if(!G||G.phase!=='dbl')return;
+  dblT.forEach(clearTimeout);dblT=[];clearInterval(dblClk);
+  G.dblDone=true;const x=myMult();
+  if(x>1){fxText(`本局 ×${x}`,x>=8?'gold':'blue sm');SFX.level();}
+  renderTop();startPlay();
+}
+function startDouble(){
+  G.phase='dbl';G.dbl=G.dbl||[0,0,0,0];saveG();renderAll();dblBadges();
+  dblT.forEach(clearTimeout);dblT=[];clearInterval(dblClk);
+  for(const s of[1,2,3])if(!G.dbl[s])dblT.push(setTimeout(()=>setDouble(s,aiDouble(s)),700+Math.random()*2600));
+  if(G.dbl[0]){if(G.dbl.every(x=>x))setTimeout(finishDouble,400);return;}
+  if(trust){dblT.push(setTimeout(()=>setDouble(0,aiDouble(0)),900));return;}
+  $('dblbar').classList.remove('hide');
+  let n=8;showClock(n);
+  dblClk=setInterval(()=>{if(paused)return;n--;showClock(n);if(n<=3&&n>0)SFX.tick();if(n<=0){clearInterval(dblClk);setDouble(0,1);}},1000);
+}
 function startPlay(){
   clearTimeout(tribT);if(!G||G.phase==='play')return;
-  $('trib').classList.add('hide');G.phase='play';G.turn=G.trib.leader;G.trib=null;saveG();renderAll();step();
+  $('trib').classList.add('hide');
+  if(DB.set.dbl&&!G.dblDone)return startDouble();G.phase='play';G.turn=G.trib.leader;G.trib=null;saveG();renderAll();step();
 }
 const SPD=[1.45,1,.6];
 function step(extra){
@@ -1752,6 +1819,7 @@ function endRound(){
   stopAll();
   const res=finishRound(G),my=res.win===0,mult=MULT[G.diff];
   let pts=my?Math.round(10*res.up*mult)+(res.order[0]===0?5:0):-5*res.up;
+  const xm=myMult();res.xm=xm;pts*=xm;
   if(res.matchWin&&my)pts+=Math.round(100*mult);
   const before=ME.score;ME.score=Math.max(0,ME.score+pts);res.pts=ME.score-before;
   ME.st.r++;if(my)ME.st.rw++;if(res.order[0]===0)ME.st.top++;
@@ -1772,7 +1840,7 @@ function showResult(){
   if(r.reset.length)sub+=`${r.reset.map(t=>t?'对方':'我方').join('、')}打 A 三次未过，退回 2 · `;
   if(!r.matchWin)sub+=`下局打 ${RS(r.lv[r.win])}`;
   const lv=t=>`<div class="lvr ${t?'them':'us'}"><span>${t?'对方':'我方'}</span><b class="lvn" data-to="${r.lv[t]}">${RS(r.lv[t])}</b></div>`;
-  modal(`<div class="rtop"><svg class="rface ${my?'w':''}" style="width:${r.matchWin?130:100}px;height:${r.matchWin?130:100}px"><use href="#e-${my?(r.matchWin?'cheer':'happy'):'cry'}"/></svg><div><h2 class="${my?'win':'lose'}">${title}</h2><div class="lvrow">${lv(0)}${lv(1)}</div><p>${sub}</p></div></div><div class="res">${rows}</div><div class="pts ${r.pts<0?'neg':''}"><span id="ptsN">${r.pts>=0?'+':''}0</span> 积分</div><div class="row"><button class="btn blue" id="rLobby">返回大厅</button><button class="btn green" id="rNext">${r.matchWin?'再来一盘':'下一局'}</button></div>`,'result');
+  modal(`<div class="rtop"><svg class="rface ${my?'w':''}" style="width:${r.matchWin?130:100}px;height:${r.matchWin?130:100}px"><use href="#e-${my?(r.matchWin?'cheer':'happy'):'cry'}"/></svg><div><h2 class="${my?'win':'lose'}">${title}</h2><div class="lvrow">${lv(0)}${lv(1)}</div><p>${sub}</p></div></div><div class="res">${rows}</div><div class="pts ${r.pts<0?'neg':''}"><span id="ptsN">${r.pts>=0?'+':''}0</span> 积分${r.xm>1?`<small class="xm">×${r.xm}</small>`:''}</div><div class="row"><button class="btn blue" id="rLobby">返回大厅</button><button class="btn green" id="rNext">${r.matchWin?'再来一盘':'下一局'}</button></div>`,'result');
   const target=r.pts,t0=performance.now(),dur=700;
   const tick=now=>{const k=Math.min(1,(now-t0)/dur),v=Math.round(target*k*(2-k));const e=$('ptsN');if(!e)return;e.textContent=(v>=0?'+':'')+v;if(k<1)requestAnimationFrame(tick);else if(target>0)SFX.coin();};
   setTimeout(()=>requestAnimationFrame(tick),300);
@@ -1784,6 +1852,7 @@ function resume(){
   show('game');buildSeats();trust=false;paused=false;sel.clear();hint=null;closeModal();renderAll();
   if(G.phase==='play')step();
   else if(G.phase==='return'||G.phase==='trib')showTrib();
+  else if(G.phase==='dbl')startDouble();
   else if(G.phase==='over')endRound();
   else if(G.phase==='roundEnd'||G.phase==='matchEnd')showResult();
   else nextRound();
@@ -1841,6 +1910,7 @@ function renderSeats(){
     if(s===0){el.querySelector('.tag').textContent=trust?'托管中':fin>=0?'已出完':'剩 '+n+' 张';continue;}
     const c=el.querySelector('.cnt');c.classList.toggle('warn',n<=10&&n>0);c.classList.toggle('none',!n);c.querySelector('b').textContent=n||'';
   }
+  dblBadges();
 }
 function renderTables(){
   for(let s=0;s<4;s++){
@@ -1954,6 +2024,7 @@ function bind(){
     if(!hint.list.length){toast('没有能大过的牌，只能不出');return;}
     const c=hint.list[hint.i++%hint.list.length];sel=new Set(c.ids);SFX.pick();renderHand();
   };
+  $('dblbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;SFX.click();setDouble(0,+b.dataset.m);};
   $('bSort').onclick=()=>{SFX.click();sortMode^=1;handKey='';renderHand();renderTools();toast(sortMode?'已按最优拆法理牌：炸弹、同花顺在左，顺子连对在右':'已恢复按点数排列',1600);};
   $('bTrust').onclick=()=>{SFX.click();trust=!trust;timeouts=0;renderTools();renderSeats();if(G.phase==='play'&&G.turn===0)step();else if(G.phase==='return')showTrib();else renderActs();};
   $('bEmo').onclick=()=>{SFX.click();$('stk').classList.toggle('hide');};
