@@ -1938,8 +1938,13 @@ function endRound(){
   else if(my){SFX.win();setTimeout(()=>fxConfetti(70),200);}
   else SFX.lose();
   const p=my?2:1+(Math.random()*2|0)*2;setTimeout(()=>{if(G)bubbleSay(p,pickLine(persOf(p),my?'win':(p===2?'lose':'win')),1);},400);
-  setTimeout(showResult,900);
+  const shown=revealHands();
+  setTimeout(showResult,shown?3000:900);
 }
+/* 一局结束：没出完的人把剩下的牌摊开在自己面前 */
+function revealHands(){let any=0;for(const s of[0,1,2,3]){const h=G.hands[s],el=$('p'+s);if(s===0||!h.length){el.innerHTML='';tk[s]='rev';continue;}any=1;el.classList.add('rev');el.style.marginTop='';
+  el.innerHTML=`<span class="tt">剩 ${h.length} 张</span>`+sortHand(h).map(i=>cardHTML(i)).join('');tk[s]='rev';}
+  if(G.hands[0].length)any=1;return any;}
 function showResult(){
   const r=G.res,my=r.win===0,prevLv=r.prev||null;
   const rows=r.order.map((s,i)=>`<div class="rr ${s%2?'them':''}"><span class="pos p${i}">${POSN[i]}</span><svg class="av"><use href="#a-${esc(G.seats[s].a)}"/></svg><span class="n">${esc(nm(s))}${s===0?'（我）':''}</span><span class="tmn ${s%2?'them':'us'}">${s%2?'对方':'我方'}</span></div>`).join('');
@@ -1948,12 +1953,13 @@ function showResult(){
   if(r.reset.length)sub+=`${r.reset.map(t=>t?'对方':'我方').join('、')}打 A 三次未过，退回 2 · `;
   if(!r.matchWin)sub+=`下局打 ${RS(r.lv[r.win])}`;
   const lv=t=>`<div class="lvr ${t?'them':'us'}"><span>${t?'对方':'我方'}</span><b class="lvn" data-to="${r.lv[t]}">${RS(r.lv[t])}</b></div>`;
-  modal(`<div class="rtop"><svg class="rface ${my?'w':''}" style="width:${r.matchWin?130:100}px;height:${r.matchWin?130:100}px"><use href="#e-${my?(r.matchWin?'cheer':'happy'):'cry'}"/></svg><div><h2 class="${my?'win':'lose'}">${title}</h2><div class="lvrow">${lv(0)}${lv(1)}</div><p>${sub}</p></div></div><div class="res">${rows}</div><div class="pts ${r.pts<0?'neg':''}"><span id="ptsN">${r.pts>=0?'+':''}0</span> 积分${r.xm>1?`<small class="xm">×${r.xm}</small>`:''}</div><div class="row"><button class="btn blue" id="rLobby">返回大厅</button><button class="btn green" id="rNext">${r.matchWin?'再来一盘':'下一局'}</button></div>`,'result');
+  modal(`<div class="rtop"><svg class="rface ${my?'w':''}" style="width:${r.matchWin?130:100}px;height:${r.matchWin?130:100}px"><use href="#e-${my?(r.matchWin?'cheer':'happy'):'cry'}"/></svg><div><h2 class="${my?'win':'lose'}">${title}</h2><div class="lvrow">${lv(0)}${lv(1)}</div><p>${sub}</p></div></div><div class="res">${rows}</div><div class="pts ${r.pts<0?'neg':''}"><span id="ptsN">${r.pts>=0?'+':''}0</span> 积分${r.xm>1?`<small class="xm">×${r.xm}</small>`:''}</div><div class="row"><button class="btn blue" id="rLobby">返回大厅</button><button class="btn" id="rLook">看牌</button><button class="btn green" id="rNext">${r.matchWin?'再来一盘':'下一局'}</button></div>`,'result');
   const target=r.pts,t0=performance.now(),dur=700;
   const tick=now=>{const k=Math.min(1,(now-t0)/dur),v=Math.round(target*k*(2-k));const e=$('ptsN');if(!e)return;e.textContent=(v>=0?'+':'')+v;if(k<1)requestAnimationFrame(tick);else if(target>0)SFX.coin();};
   setTimeout(()=>requestAnimationFrame(tick),300);
   $('rNext').onclick=()=>{SFX.click();if(r.matchWin){ME.save=null;persist();startMatch(G.diff);}else nextRound();};
   $('rLobby').onclick=()=>{if(r.matchWin){ME.save=null;persist();}goLobby();};
+  $('rLook').onclick=()=>{SFX.click();closeModal();toast('点任意处回到结算',2200);setTimeout(()=>document.addEventListener('pointerdown',function back(e){document.removeEventListener('pointerdown',back,true);e.stopPropagation();e.preventDefault();if(G&&G.res)$('modal').classList.remove('hide');},true),50);};
 }
 function resume(){
   G=ME.save;if(!G)return;setL(G.lv[G.decl]);G.warned=G.warned||[0,0,0,0];
@@ -2023,7 +2029,7 @@ function renderSeats(){
 function renderTables(){
   for(let s=0;s<4;s++){
     const t=G.table[s],key=t==null?'':t==='pass'?'p':t.ids.join(','),el=$('p'+s);
-    if(key===tk[s]&&s!==newSeat)continue;tk[s]=key;
+    if(key===tk[s]&&s!==newSeat)continue;tk[s]=key;el.classList.remove('rev');
     if(!t)el.innerHTML='';else if(t==='pass')el.innerHTML='<div class="pass f">不出</div>';
     else el.innerHTML=(t.type==='single'||t.type==='pair'?'':`<span class="tt">${TYPE_NAME[t.type]}</span>`)+dispOrder(t).map(i=>cardHTML(i)).join('');
   }
