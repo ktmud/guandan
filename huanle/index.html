@@ -791,6 +791,27 @@ function leadOptions(G,seat){
   for(const c of nb.slice().sort((a,b)=>a.v-b.v)){if(c.type==='triple'&&pi<pairs.length){const f=pick(c.ids.concat(pairs[pi].ids),null);if(f&&f.type==='full'){cands.push(f);pi++;continue;}}cands.push(c);}
   return{nb,bombs,cands};
 }
+
+/* ===== 进阶策略（普通场、高手场）=====
+   记牌：对某个座位来说，没见过的牌 = 全部 108 张 − 已出的牌 − 自己手里的牌。
+   控制牌：按没见过的牌估计，对手不用炸弹就压不住的牌组。 */
+function unseenCnt(G,seat){
+  const seen=new Set(G.played.concat(G.hands[seat])),cnt={},w=[0];
+  for(let i=0;i<108;i++)if(!seen.has(i)){if(wild(i))w[0]++;else{const v=val(i);cnt[v]=(cnt[v]||0)+1;}}
+  cnt.w=w[0];return cnt;
+}
+function isControl(c,U){
+  if(isBomb(c))return true;
+  const need=c.type==='single'?1:c.type==='pair'?2:c.type==='triple'||c.type==='full'?3:0;
+  if(!need)return c.v>=14;            // 顺子、连对、钢板：到 A 才算稳
+  for(const k in U){if(k==='w')continue;const v=+k;if(v<=c.v)continue;
+    const n=U[k]+(v<16?U.w:0);if(v>=16&&need>1){if(U[k]>=need)return false;}else if(n>=need)return false;}
+  return true;
+}
+/* 本轮出牌后，我之后、回到出牌人之前，队友是否还有机会出牌 */
+/* 实测（新旧 AI 对打各数千局）：留大牌不压、送牌给剩 3–4 张的队友、队友剩牌少时一律不接，都会让胜率下降，所以没有采用 */
+function mateAfter(G,seat){const mate=(seat+2)%4,ps=G.last.seat;for(let k=1;k<4;k++){const x=(seat+k)%4;if(x===ps)return false;if(x===mate)return !G.finished.includes(mate);}return false;}
+   // 级牌、大小王、2 这类大牌
 function aiLead(G,seat){
   const h=G.hands[seat];
   const all=pick(h,null);if(all)return all;
@@ -800,6 +821,17 @@ function aiLead(G,seat){
   const mate=(seat+2)%4,mateN=G.finished.includes(mate)?0:G.hands[mate].length;
   if(nb.length===1)return cands[0]||nb[0];
   if(nb.length===2){const top=cands.find(c=>(c.type==='single'&&c.v===17)||(c.type==='pair'&&c.v>=16));if(top)return top;}
+  if(G.diff>=1){
+    /* 先出不怕被压的：手里只剩一组软牌时，先打控制牌拿住出牌权，最后再走软牌 */
+    const U=unseenCnt(G,seat),ctl=cands.filter(c=>isControl(c,U)),soft=cands.filter(c=>!isControl(c,U));
+    if(ctl.length&&soft.length<=1&&cands.length>=2)return ctl.sort((a,b)=>a.v-b.v)[0];
+    /* 下家对手快走完：避开他可能接得上的小牌型，优先出控制牌或大组合 */
+    const nx=(seat+1)%4,nxN=G.finished.includes(nx)?99:G.hands[nx].length;
+    if(nxN<=3){const safe=cands.filter(c=>isControl(c,U)||c.n>nxN);if(safe.length)return safe.sort((a,b)=>leadKey(a)-leadKey(b))[0];}
+    /* 平时：先出最弱的、不是控制牌的组，控制牌留着收尾（田忌赛马：下驷先出） */
+    if(soft.length){const pool=(oppMin===1?soft.filter(c=>c.type!=='single'):oppMin===2?soft.filter(c=>c.type!=='pair'):soft);
+      if(pool.length)return pool.sort((a,b)=>leadKey(a)-leadKey(b))[0];}
+  }
   if(mateN===1&&oppMin>1){const sg=genPlays(h,{type:'single',v:1,n:1}).filter(c=>c.type==='single').sort((a,b)=>a.v-b.v);if(sg.length)return sg[0];}
   if(mateN===2&&oppMin>2){const pr=genPlays(h,{type:'pair',v:1,n:2}).filter(c=>c.type==='pair').sort((a,b)=>a.v-b.v);if(pr.length&&pr[0].v<14)return pr[0];}
   let pool=cands.slice();
@@ -829,6 +861,11 @@ function aiFollow(G,seat){
   const nonb=ev.filter(e=>!isBomb(e.c));
   let thr=0.3;if(oppMin<=4||pc<=4)thr=6;else if(pc<=8)thr=1.2;
   if(d===0)thr-=0.2;
+  if(d>=1&&nonb.length){
+    const e=nonb[0];
+    /* 我是最后一道防线（队友已过或走了）且出牌的对手牌不多：能压就压 */
+    if(!mateAfter(G,seat)&&pc<=6&&e.sc<=8)return e.c;
+  }
   if(nonb.length&&nonb[0].sc<=thr){
     if(d===0&&oppMin>5&&Math.random()<.25)return null;
     const e=nonb[0];
